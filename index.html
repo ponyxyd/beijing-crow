@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#e9e1d0">
+  <title>恭喜你，下辈子投胎成了北京的一只乌鸦</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="game.css?build=9c566a6189474e74">
+  <meta name="preview-build" content="9c566a6189474e74">
+</head>
+<body class="opening">
+  <main id="game" aria-label="你是北京的一只乌鸦">
+    <div id="stage-wrap">
+      <canvas id="stage" width="1080" height="1920" aria-label="游戏场景"></canvas>
+      <div class="paper-wash"></div>
+      <header>
+        <div class="edition"><span class="winter-morning">北京 · 冬晨</span><span class="game-edition">你是北京的一只乌鸦</span></div>
+        <div class="tools">
+          <button id="sound" class="tool" aria-label="关闭声音" aria-pressed="true">有声</button>
+          <button id="restart" class="tool" aria-label="重新开始本局">重来</button>
+        </div>
+      </header>
+      <section class="story" aria-live="polite" aria-atomic="true">
+        <h1 id="cover-title" hidden>你是北京的<br><strong>一只乌鸦</strong></h1>
+        <p id="opening-hook" hidden><span>恭喜你，</span><span>下辈子投胎成了</span><span>北京的一只乌鸦。</span></p>
+        <div class="place"><span id="location">北京 · 三里屯</span><span id="progress">01 / 06</span></div>
+        <h1 id="title" hidden>三里屯，捡到宝了。</h1>
+        <p id="caption" hidden></p>
+      </section>
+      <div id="speech" role="status" hidden></div>
+      <div id="stamp" role="status" hidden></div>
+      <div class="decisions">
+        <div id="choices" aria-label="你要做什么"></div>
+        <button id="caw" class="tool" aria-label="嘎一声" hidden>嘎一声</button>
+      </div>
+      <div id="loading" role="status"><span class="loading-bird">鸦</span><p>落到枝头上……</p><button id="retry" hidden>再试一次</button></div>
+    </div>
+  </main>
+  <section id="result" hidden aria-label="北京乌鸦明信片">
+    <h1 class="result-heading">恭喜你，今天也到家了。</h1>
+    <div class="result-card">
+      <img id="result-image" width="1080" height="1440" alt="本局北京乌鸦明信片">
+      <div id="result-seal-preview" aria-hidden="true"></div>
+    </div>
+    <div class="result-actions">
+      <a id="download" download="北京乌鸦-明信片.png" aria-describedby="save-hint">下载图片</a>
+      <button id="again">再当一次乌鸦</button>
+      <p id="save-hint">手机也可长按图片保存</p>
+      <p id="replay-hint"></p>
+    </div>
+    <details id="journal">
+      <summary>看看今天的印章</summary>
+      <p id="journal-count"></p>
+      <ul id="journal-stamps"></ul>
+      <p id="journal-note"></p>
+    </details>
+  </section>
+  <section id="debug-panel" hidden aria-label="调试预览"></section>
+  <script src="runtime/characters/crow/crow.js?build=9c566a6189474e74"></script>
+  <script src="runtime/scenes/drop.js?build=9c566a6189474e74"></script>
+  <script src="runtime/scenes/e04-owl/companions.js?build=9c566a6189474e74"></script>
+  <script src="model.js?build=9c566a6189474e74"></script>
+  <script src="result.js?build=9c566a6189474e74"></script>
+  <script src="audio.js?build=9c566a6189474e74"></script>
+  <script src="opening.js?build=9c566a6189474e74"></script>
+  <script src="game.js?build=9c566a6189474e74"></script>
+</body>
+</html>

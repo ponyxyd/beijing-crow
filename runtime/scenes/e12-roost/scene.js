@@ -1,0 +1,433 @@
+// Explicit art fixtures only. Does not read or write game facts.
+(function(){
+'use strict';
+  const root=new URL('.',document.currentScript.src).href;
+  async function createScene(stage,preview=false){
+const ctx=stage.getContext('2d',{willReadFrequently:true}),images={};
+const fixtures={
+ 'flock-with-car':{place:'tree',car:true,title:'车停好了。'},
+ 'flock-no-car':{place:'tree',car:false,title:'挤一挤，暖和。'},
+ 'eave-with-car':{place:'eave',car:true,title:'市中心单间，带车位。'},
+ 'eave-no-car':{place:'eave',car:false,title:'整个楼顶，就我一户。'},
+ 'flock-before':{place:'tree',car:false,title:'入夜，鸟群往回飞。',phase:'before'},
+ 'flock-gap':{place:'tree',car:false,title:'给你留了个位置。',phase:'gap'},
+ 'flock-landed':{place:'tree',car:false,title:'落稳了。',phase:'landed'},
+ 'eave-look':{place:'eave',car:false,title:'看最后一群鸟飞过。',phase:'look'},
+ 'tree-clean':{place:'tree',clean:true},'eave-clean':{place:'eave',clean:true}
+};
+const anchors={
+  canvas:[1080,1920],moon:{x:527,y:865,radius:136},
+  playerTree:{x:540,y:1065,scale:.61},playerEave:{x:628,y:1174,scale:.88},
+  neighbors:[{x:176,y:1069,scale:.41},{x:344,y:1066,scale:.43},{x:840,y:1069,scale:.72}],
+  rear:[{x:188,y:634,scale:.29},{x:337,y:634,scale:.33},{x:491,y:634,scale:.30}],
+  carTree:{x:707,y:1066,width:66,height:55},carEave:{x:854,y:1174,width:68,height:38},
+  textSafe:[64,54,952,240],choiceSafe:[64,1550,952,300]
+};
+function layer(width,height){
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  return canvas.getContext('2d');
+}
+function pool(g,x,y,r,stops){
+  const gradient=g.createRadialGradient(x,y,0,x,y,r);
+  for(const [at,color] of stops)gradient.addColorStop(at,color);
+  g.fillStyle=gradient;g.fillRect(x-r,y-r,2*r,2*r);
+}
+function dusk(g,x,y,inner,outer,stops){
+  const gradient=g.createRadialGradient(x,y,inner,x,y,outer);
+  for(const [at,color] of stops)gradient.addColorStop(at,color);
+  g.fillStyle=gradient;g.fillRect(0,0,1080,1920);
+}
+// Match the three companions at the owl tree. The player keeps the original sleep pose.
+const plumage={
+  round:{width:1.07,height:.97,ink:'#523e3456',crown:'M0 95 L84 85 Q145 11 248 36 Q289 45 314 98'},
+  slim:{width:.91,height:1.05,ink:'#1b3e4b50',crown:'M0 102 L92 87 Q114 61 170 43 L144 9 Q230 4 314 86'},
+  ruffled:{width:1,height:1,ink:'#14152780',crown:'M0 80 L106 46 L171 54 L140 4 L197 33 L224 9 L239 36 L293 35 L325 93'}
+};
+function sleeper(kind){
+  const style=plumage[kind];
+  if(style.sprite)return style.sprite;
+  const g=layer(381,392);
+  g.clip(new Path2D(style.crown+' L381 100 V392 H0 Z'));
+  CrowRig.draw(g,{x:381*.57,y:392,scale:381/320,action:'sleep',night:true,time:0});
+  g.globalCompositeOperation='source-atop';
+  g.fillStyle=style.ink;g.fillRect(0,0,381,392);
+  const silver=g.createLinearGradient(190,0,190,145);
+  silver.addColorStop(0,'#b4c9ef50');silver.addColorStop(1,'#aec4ff00');
+  g.fillStyle=silver;g.fillRect(0,0,381,145);
+  return style.sprite=g.canvas;
+}
+function companion(p,kind,left=false,offset=0){
+  const style=plumage[kind],w=p.scale*320*style.width,h=p.scale*329*style.height;
+  shadow(p.x+offset,p.y,w*.26);
+  ctx.save();ctx.translate(p.x+offset,p.y);if(left)ctx.scale(-1,1);
+  ctx.drawImage(sleeper(kind),-w*.57,-h,w,h);ctx.restore();
+}
+function flock(gap=1){
+  // Make room only during the approach. Camera movement never changes these perches.
+  const {rear,neighbors}=anchors,approach=1-gap;
+  companion(rear[0],'round');
+  companion(rear[1],'slim',true);
+  companion(rear[2],'ruffled');
+  companion(neighbors[0],'ruffled',false,15*approach);
+  companion(neighbors[1],'round',false,38*approach);
+  companion(neighbors[2],'slim',true,-30*approach);
+}
+let roofPlate,subject,rim;
+function roofBackground(){
+  // Cache the reflected light on the wall and duct separately from the moving bird.
+  if(!roofPlate){
+    const g=roofPlate=layer(1080,1920);
+    g.drawImage(images.eave,0,0,1080,1920);
+    dusk(g,624,1010,90,825,[[0,'#0a122500'],[.29,'#10163038'],[.61,'#0a11236a'],[1,'#0b132363']]);
+    pool(g,829,660,197,[[0,'#351b2719'],[.46,'#4a202532'],[.73,'#19193225'],[1,'#16172a00']]);
+    g.save();g.beginPath();g.rect(421,0,660,1202);g.clip();
+    pool(g,654,994,315,[[0,'#ffbb5d90'],[.55,'#ffb05342'],[1,'#ffb25700']]);
+    g.restore();g.save();g.beginPath();g.rect(222,1147,858,51);g.clip();
+    g.translate(629,1171);g.scale(1,.33);
+    pool(g,0,0,259,[[0,'#ffda8e80'],[.4,'#ffcd784a'],[1,'#ffcb7e00']]);g.restore();
+  }
+  ctx.drawImage(roofPlate.canvas,0,0);
+}
+function roofBird(pose){
+  const {x,y,scale,action}=pose,sleeping=action==='sleep';
+  if(sleeping){
+    ctx.save();ctx.translate(x-scale*38,y-4);ctx.scale(scale,scale*.09);
+    pool(ctx,0,4,179,[[0,'#1b1221dc'],[.42,'#28192999'],[1,'#561d1000']]);ctx.restore();
+  }
+  const u=Math.max(0,Math.min(1,(x-250)/320));
+  if(!u){CrowRig.draw(ctx,pose);return;}
+  const ox=402,oy=516,size=740;
+  subject??=layer(size,size);rim??=layer(size,size);
+  subject.clearRect(0,0,size,size);
+  CrowRig.draw(subject,{...pose,x:ox,y:oy});
+  subject.save();subject.globalAlpha=u*u*(3-2*u);subject.globalCompositeOperation='source-atop';
+  pool(subject,ox+122,oy-(sleeping?250:344),222,[[0,'#ffc07668'],[.54,'#ffb0550b'],[1,'#ffbb6300']]);
+  // Subtract an offset silhouette to catch only the edge facing the lamp.
+  rim.clearRect(0,0,size,size);rim.save();rim.drawImage(subject.canvas,0,0);
+  rim.globalCompositeOperation='destination-out';rim.drawImage(subject.canvas,-2.1,2.8);
+  rim.globalCompositeOperation='source-in';
+  const light=rim.createLinearGradient(ox+90,oy-240,ox-93,oy);
+  light.addColorStop(0,'#ffd59899');light.addColorStop(.45,'#ffb9664a');
+  light.addColorStop(.75,'#ffb2620b');light.addColorStop(1,'#ffc27400');
+  rim.fillStyle=light;rim.fillRect(0,0,size,size);rim.restore();
+  subject.globalCompositeOperation='source-over';subject.drawImage(rim.canvas,0,0);subject.restore();
+  ctx.drawImage(subject.canvas,x-ox,y-oy);
+}
+function rough(place){const sky=ctx.createLinearGradient(0,0,0,1920);sky.addColorStop(0,'#65788c');sky.addColorStop(.62,'#a2b0b7');sky.addColorStop(1,'#777b8c');ctx.fillStyle=sky;ctx.fillRect(0,0,1080,1920);ctx.fillStyle='#687587';for(let i=0;i<7;i++){ctx.fillRect(i*180-30,1370-i%3*70,150,650);ctx.fillStyle='#b7ab86';ctx.fillRect(i*180+20,1450-i%3*70,20,32);ctx.fillStyle='#687587'}ctx.strokeStyle='#51515a';ctx.lineCap='round';if(place==='tree'){ctx.lineWidth=120;ctx.beginPath();ctx.moveTo(1060,1950);ctx.lineTo(1000,300);ctx.lineTo(940,-80);ctx.stroke();ctx.lineWidth=55;ctx.beginPath();ctx.moveTo(50,1130);ctx.quadraticCurveTo(500,1095,1000,1130);ctx.stroke();ctx.lineWidth=27;ctx.beginPath();ctx.moveTo(150,678);ctx.lineTo(790,678);ctx.lineTo(1015,820);ctx.stroke();ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(710,1114);ctx.lineTo(768,1067);ctx.stroke()}else{ctx.fillStyle='#737786';ctx.fillRect(930,560,150,1360);ctx.fillStyle='#858b95';ctx.beginPath();ctx.moveTo(214,1146);ctx.lineTo(1080,1146);ctx.lineTo(1080,1202);ctx.lineTo(214,1202);ctx.closePath();ctx.fill();ctx.fillStyle='#565d70';ctx.fillRect(214,1202,866,190);ctx.fillStyle='#4b5263';ctx.beginPath();ctx.moveTo(700,480);ctx.lineTo(1080,480);ctx.lineTo(1080,610);ctx.lineTo(620,610);ctx.fill()}}
+function shadow(x,y,w){ctx.fillStyle='#25304038';ctx.beginPath();ctx.ellipse(x,y+3,w,8,0,0,Math.PI*2);ctx.fill()}
+function bird(p,{action='sleep',facing='right',time=0,oneFoot=false}={}){if(action!=='fly')shadow(p.x,p.y,p.scale*65);if(action==='sleep'){
+ // Reuse the existing sleep pose. One exposed foot is the same rig foot texture.
+ if(oneFoot){ctx.strokeStyle='#34303a';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x+27,p.y-24);ctx.lineTo(p.x+30,p.y-7);ctx.stroke();ctx.drawImage(CrowRig.images.leg,0,253,278,86,p.x+15,p.y-13,48,15)}
+ CrowRig.draw(ctx,{...p,y:p.y-(oneFoot?10:2),night:true,action,facing,time,scarf:false});
+}else CrowRig.draw(ctx,{...p,night:true,action,facing,time,scarf:false,mood:'happy-soft'});}
+function car(p){const h=p.width*images.piece.height/images.piece.width;shadow(p.x,p.y,p.width*.4);ctx.save();ctx.translate(p.x,p.y-h/2);ctx.rotate(-.13);ctx.drawImage(images.piece,-p.width/2,-h/2,p.width,h);ctx.translate(0,-h*.075);ctx.transform(1,.035,-.10,p.height<45?.65:.82,0,0);ctx.fillStyle='#a53632';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+p.width*.62+'px "Songti SC",serif';ctx.fillText('车',0,0);ctx.restore()}
+function ui(f,ending){const wash=ctx.createLinearGradient(0,0,0,330);wash.addColorStop(0,'#29364ac2');wash.addColorStop(1,'#29364a00');ctx.fillStyle=wash;ctx.fillRect(0,0,1080,330);ctx.fillStyle='#e1e6e7';ctx.font='27px "PingFang SC",sans-serif';ctx.fillText('北京 · 入夜',66,105);ctx.fillStyle='#f5ebda';ctx.font='52px "Songti SC",serif';ctx.fillText(f.title,64,186);ctx.font='24px "PingFang SC",sans-serif';ctx.fillStyle='#d4dce0';ctx.fillText('夜宿美术预览',66,241);if(!ending){['挤进那根树枝','去楼顶住单间'].forEach((s,i)=>{ctx.fillStyle='#e7e6dfed';ctx.beginPath();ctx.roundRect(64,1550+i*150,952,130,18);ctx.fill();ctx.fillStyle='#35465a';ctx.font='40px "PingFang SC",sans-serif';ctx.fillText(s,104,1631+i*150)})}}
+function render({fixture='flock-with-car',ui:showUI=true,placeholder=false,time=0}={}){const f=fixtures[fixture];if(!f)throw Error('Unknown art fixture: '+fixture);if(ctx.reset)ctx.reset();else stage.width=stage.width;if(placeholder||!images[f.place])rough(f.place);else if(f.place==='eave'&&!f.clean)roofBackground();else ctx.drawImage(images[f.place],0,0,1080,1920);if(f.clean)return;
+ if(f.place==='tree'){flock(f.phase==='before'?0:1);if(!['gap','before'].includes(f.phase))bird({...anchors.playerTree,scale:f.phase==='landed'?.50:anchors.playerTree.scale},{action:f.phase==='landed'?'idle':'sleep',oneFoot:true,time,facing:'right'});if(f.car)car(anchors.carTree);
+ }else{if(f.phase==='look'){[[170,578],[305,650],[425,540]].forEach(([x,y],i)=>bird({x,y,scale:.19},{action:'fly',time:.22+i*.2,facing:'left'}));bird({...anchors.playerEave,scale:.54},{action:'idle',time:.4,facing:'left'});}else{
+    nightContact(anchors.playerEave);
+    roofBird({...anchors.playerEave,time,action:'sleep',night:true,facing:'right'});
+  }if(f.car)car(anchors.carEave)}
+ if(showUI)ui(f,!['before','gap'].includes(f.phase));}
+let animation;function play(){cancelAnimationFrame(animation);const start=performance.now();function tick(now){const t=(now-start)/1000;render({fixture:t<1?'flock-before':t<2?'flock-gap':t<3?'flock-landed':'flock-no-car',time:0});if(t<4)animation=requestAnimationFrame(tick)}animation=requestAnimationFrame(tick)}
+const hutong=anchors.hutong={
+  home:{x:323,y:1152,scale:.46,facing:'right'},
+  away:{x:427,y:1127,scale:.48,facing:'right'},
+  car:{x:171,y:1158,width:55,height:38},
+  cup:{x:427,y:1148},
+  recipientGrip:{x:558,y:944},recipientSupport:{x:665,y:987}
+};
+const recipientPose=[542,826,201,488];
+const tuckPose=[546,830,211,476];
+function polygon(points){
+  ctx.beginPath();
+  for(const [x,y] of points)ctx.lineTo(x,y);
+  ctx.closePath();
+}
+function nightBackground(windowLight,mail){
+  if(mail?.shot==='river'){
+    const u=mail.travel;
+    ctx.drawImage(images.river,-92*u,-26-36*u,1172,1982);
+    return;
+  }
+  if(mail?.shot==='door'){
+    ctx.drawImage(images.gallery,0,0,1080,1920);
+    return;
+  }
+  ctx.drawImage(images.night,0,0,1080,1920);
+  nightWindow(mail??{});
+  if(windowLight){
+    const glow=ctx.createRadialGradient(550,1000,14,550,1000,430);
+    glow.addColorStop(0,'#ffcb6a35');glow.addColorStop(1,'#ffcb6a00');
+    ctx.save();ctx.globalAlpha=windowLight;ctx.fillStyle=glow;ctx.fillRect(120,570,860,860);ctx.restore();
+  }
+}
+function nightText(value,x,y,size,color='#503426'){
+  ctx.save();ctx.fillStyle=color;ctx.textAlign='center';
+  ctx.font='700 '+size+'px "Kaiti SC","KaiTi","PingFang SC",serif';ctx.fillText(value,x,y);ctx.restore();
+}
+function senderPose(mail){
+  const pickup=mail.pickup??(mail.envelope==='sill'?0:1);
+  const reach=mail.reach??0;
+  // Register the original, left-facing pose by its fingertips. The coat extends behind the masonry.
+  const width=420,height=388;
+  const gripX=hutong.cup.x+31+pickup*89-reach*28;
+  const gripY=hutong.cup.y-14-pickup*150;
+  const lean=-.37*(1-pickup);
+  return {width,height,gripX,gripY,lean};
+}
+function drawSender(mail){
+  const {width,height,gripX,gripY,lean}=senderPose(mail);
+  ctx.save();ctx.translate(gripX,gripY);ctx.rotate(lean);
+  ctx.drawImage(images.elder,-width*.052,-height*.594,width,height);ctx.restore();
+}
+let windowPane;
+function nightWindow(mail){
+  const reveal=mail.elder??0;
+  const x=140,y=716,w=798,h=401;
+  if(reveal>0){
+    ctx.save();
+    // Only the reaching sleeve and fingers can cross the rear edge of the sill.
+    const {gripX,gripY}=senderPose(mail);
+    const cuff=Math.max(y+h,gripY+33);
+    polygon([[x,y],[x+w,y],[x+w,y+h],[gripX+139,y+h],
+      [gripX+88,cuff],[gripX-25,cuff],[gripX-25,y+h],[x,y+h]]);
+    ctx.clip();drawSender(mail);ctx.restore();
+    if(mail.envelope==='offer')nightOffer(mail);
+  }
+  if(!windowPane){
+    windowPane=document.createElement('canvas');
+    windowPane.width=w/2;windowPane.height=h;
+    const g=windowPane.getContext('2d');
+    const im=images.night;
+    g.drawImage(im,im.width*.32,im.height*.39,im.width*.32,im.height*.17,0,0,w/2,h);
+    g.fillStyle='#e3b57e7a';g.fillRect(0,0,w/2,h);
+    g.strokeStyle='#533221';g.lineWidth=14;g.strokeRect(2,2,w/2-4,h-4);
+    g.fillStyle='#63402c';
+    g.fillRect(w/4-4,0,8,h);g.fillRect(0,h*.3,w/2,8);g.fillRect(0,h*.68,w/2,8);
+  }
+  // Paired casements fold inward. Project each vertical strip toward the hinge.
+  const angle=reveal*1.48;
+  for(const side of [-1,1]){
+    ctx.save();
+    ctx.translate(side===1?x:x+w,y+h/2);ctx.scale(side,1);
+    const strips=24;
+    for(let i=0;i<strips;i++){
+      const a=i/strips,b=(i+1)/strips;
+      const depth=t=>1/(1+.27*t*Math.sin(angle));
+      const edge=t=>w/2*t*Math.cos(angle)*depth(t);
+      const height=h*depth((a+b)/2);
+      ctx.drawImage(windowPane,a*windowPane.width,0,windowPane.width/strips,h,
+        edge(a),-height/2,edge(b)-edge(a)+.35,height);
+    }
+    ctx.restore();
+  }
+}
+let messengerShadow;
+function nightMist(progress){
+  if(!messengerShadow){
+    messengerShadow=document.createElement('canvas');
+    messengerShadow.width=420;messengerShadow.height=370;
+    const mask=messengerShadow.getContext('2d');
+    const pose={x:211,y:298,scale:.60,time:.04,action:'fly'};
+    CrowRig.draw(mask,pose);
+    const [x,y]=CrowRig.worldPoint(pose);
+    mask.save();mask.translate(x-16,y-14);mask.rotate(.24);
+    mask.drawImage(images.envelope,0,0,70,40);mask.restore();
+    mask.globalCompositeOperation='source-in';
+    mask.fillStyle='#1d1529';mask.fillRect(0,0,420,370);
+  }
+
+  const alpha=Math.min(1,progress*5,(1-progress)*5);
+  const {x,y}=hutong.cup;
+  ctx.save();
+  ctx.globalAlpha=alpha*.36;
+  ctx.fillStyle='#21172b';ctx.fillRect(0,0,1080,1920);
+  for(const [speed,width,height,opacity] of [[.78,192,141,.77],[1.25,132,63,.64]]){
+    const drift=Math.min(1,progress*speed);
+    const spread=.19+.81*Math.min(1,progress*3.3);
+    ctx.save();ctx.translate(x+290*drift,y-215*drift);
+    ctx.rotate(-.48);
+    ctx.scale(width*spread,height*spread);
+    const haze=ctx.createRadialGradient(-.08,-.08,0,0,0,1);
+    haze.addColorStop(0,'#a68dbb');
+    haze.addColorStop(.45,'#85689b');
+    haze.addColorStop(.75,'#6a507f99');
+    haze.addColorStop(1,'#674b7900');
+    ctx.globalAlpha=alpha*opacity;
+    ctx.fillStyle=haze;ctx.fillRect(-1,-1,2,2);
+    ctx.restore();
+  }
+  const shadowAlpha=Math.min(1,Math.max(0,(progress-.22)*7),(1-progress)*5);
+  const wallGlow=ctx.createRadialGradient(635,919,15,635,919,204);
+  wallGlow.addColorStop(0,'#a084ac8c');
+  wallGlow.addColorStop(1,'#a084ac00');
+  ctx.globalAlpha=shadowAlpha;
+  ctx.fillStyle=wallGlow;ctx.fillRect(423,713,425,410);
+  ctx.globalAlpha=shadowAlpha*.80;
+  ctx.drawImage(messengerShadow,426,738);
+  ctx.restore();
+}
+function nightContact(bird){
+  const width=bird.scale*63;
+  const shade=ctx.createRadialGradient(bird.x,bird.y,3,bird.x,bird.y,width);
+  shade.addColorStop(0,'#16151a88');
+  shade.addColorStop(1,'#21182400');
+  ctx.save();ctx.translate(bird.x,bird.y);ctx.scale(1,.22);ctx.translate(-bird.x,-bird.y);
+  ctx.fillStyle=shade;
+  ctx.fillRect(bird.x-width,bird.y-width,width*2,width*2);
+  ctx.restore();
+}
+function lightCast(source){
+  const layer=document.createElement('canvas');
+  layer.width=source.width;layer.height=source.height;
+  const paint=layer.getContext('2d');
+  paint.drawImage(source,0,0);
+  // Grade the sprite once, including browsers without a Canvas filter implementation.
+  const pixels=paint.getImageData(0,0,layer.width,layer.height);
+  for(let at=0;at<pixels.data.length;at+=4){
+    pixels.data[at]=pixels.data[at]*1.26-5;
+    pixels.data[at+1]=pixels.data[at+1]*1.23-5;
+    pixels.data[at+2]=pixels.data[at+2]*1.20-5;
+  }
+  paint.putImageData(pixels,0,0);
+  paint.globalCompositeOperation='source-atop';
+  const rim=paint.createLinearGradient(layer.width,0,0,layer.height*.68);
+  rim.addColorStop(0,'#f3bf775d');rim.addColorStop(.48,'#e6ab6f24');rim.addColorStop(1,'#59435610');
+  paint.fillStyle=rim;paint.fillRect(0,0,layer.width,layer.height);
+  return layer;
+}
+function nightRecipient(tug){
+  nightContact({x:648,y:1299,scale:1.14});
+  // Switch the aligned silhouettes on the pull, avoiding doubled hands and slippers.
+  if(tug>=.52)ctx.drawImage(images.tugLit,...tuckPose);
+  else ctx.drawImage(images.neighborLit,...recipientPose);
+}
+function nightCup(lift,rattle=0){
+  const {x,y}=hutong.cup;
+  const centerX=x+100*lift,base=y-3*lift;
+  const rise=22*Math.sin(Math.PI*lift);
+  ctx.save();
+  ctx.globalAlpha=1-rise/35;
+  nightContact({x:centerX,y:base,scale:.51});
+  ctx.restore();
+  ctx.save();
+  ctx.translate(centerX,base-27-rise);
+  const t=Math.max(0,rattle-.20);
+  ctx.rotate(Math.PI*(1-lift)-.035+.32*Math.sin(t*33)*Math.max(0,1-t*1.8));
+  ctx.filter='brightness(.82) saturate(.86)';
+  ctx.drawImage(images.cup,-34,-27,68,54);
+  ctx.restore();
+}
+function nightSillLetter(){
+  const {x,y}=hutong.cup;
+  ctx.save();
+  ctx.translate(x-22,y-4);ctx.transform(1,-.22,.60,.35,0,0);
+  ctx.filter='brightness(.80)';
+  ctx.drawImage(images.envelope,0,-19,64,36);
+  ctx.restore();
+}
+function nightEnvelope(x,y,width,tilt=0,label=false,grip='left'){
+  ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
+  const left=grip==='right'?-width:0;
+  // The source is already tilted. Undo its skew so the corner, not its bitmap bounds, follows the grip.
+  const determinant=349*176+74*72,height=width*.54;
+  ctx.save();ctx.translate(left,0);
+  ctx.transform(176*width/determinant,72*height/determinant,-74*width/determinant,349*height/determinant,0,0);
+  ctx.drawImage(images.envelope,0,-72);
+  ctx.restore();
+  if(label){
+    ctx.fillStyle='#f4e3be';ctx.fillRect(left+width*.07,width*.29,width*.73,width*.24);
+    nightText('河对岸',left+width*.435,width*.49,width*.21);
+  }
+  ctx.restore();
+}
+function nightOffer(mail){
+  const {gripX:handX,gripY:handY}=senderPose(mail);
+  const width=64+34*mail.pickup;
+  const turn=.22*(1-(mail.reach??0));
+  if(mail.pickup<.02){
+    nightSillLetter();
+    return;
+  }
+  nightEnvelope(handX,handY,width,turn,true,'right');
+  ctx.save();
+  polygon([[handX-8,handY-10],[handX+8,handY-9],[handX+10,handY+3],
+    [handX+3,handY+11],[handX-5,handY+6],[handX-7,handY+1]]);
+  ctx.clip();drawSender(mail);ctx.restore();
+}
+function nightHandoff(x,y,transfer,stow=0,flap=0){
+  if(stow===1)return;
+  const grip=hutong.recipientGrip,support=hutong.recipientSupport;
+  const reach=Math.min(1,transfer*2.5);
+  const left=x+(grip.x-x)*reach,top=y+(grip.y-y)*reach;
+  const settle=Math.max(0,(transfer-.4)/.6);
+  const tilt=Math.atan2(support.y-grip.y,support.x-grip.x)*settle;
+  const width=108+(Math.hypot(support.x-grip.x,support.y-grip.y)-108)*settle;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,3*(1-stow));
+  ctx.translate(left+(support.x-left)*stow,top+(support.y-top)*stow);
+  ctx.rotate(tilt-.20*stow);ctx.scale(1-.64*stow,1-.64*stow);
+  nightEnvelope(0,0,width);
+  if(flap>0){
+    // Expose the pocket as the sealed flap turns over its crease.
+    ctx.drawImage(images.envelope,80,40,65,26,0,0,width,width*.53);
+    const tip=width*(.29-.68*flap);
+    ctx.fillStyle=tip>0?'#e8d2b2':'#d2b48f';
+    polygon([[0,0],[width,0],[width*.5,tip]]);
+    ctx.fill();ctx.strokeStyle='#967959';ctx.lineWidth=1;ctx.stroke();
+    if(tip>0)ctx.drawImage(images.envelope,191,101,60,49,width*.43,tip-5,width*.14,10*(1-flap));
+  }
+  ctx.restore();
+  if(reach<.93)return;
+  ctx.save();
+  ctx.beginPath();
+  if(stow<.25){
+    ctx.moveTo(548,936);ctx.lineTo(562,928);ctx.lineTo(570,940);
+    ctx.lineTo(565,946);ctx.lineTo(557,944);ctx.lineTo(551,950);ctx.closePath();
+  }
+  if(settle>.78){
+    ctx.moveTo(654,988);ctx.lineTo(660,979);ctx.lineTo(674,978);ctx.lineTo(678,988);
+    ctx.lineTo(666,997);ctx.lineTo(656,996);ctx.closePath();
+  }
+  ctx.clip();ctx.drawImage(images.neighborLit,...recipientPose);ctx.restore();
+}
+function nightLetter(reveal,opacity=1){
+  // The unfolded note is a close insert. The envelope stays in the recipient's hand in the wide shot.
+  ctx.save();
+  ctx.globalAlpha=opacity*reveal;
+  ctx.fillStyle='#1c172650';ctx.fillRect(0,0,1080,1920);
+  // The folded sheet lifts out of the held envelope and opens into the reading close-up.
+  const unfold=Math.max(0,Math.min(1,(reveal-.20)/.80));
+  ctx.translate(608-68*reveal,969-240*reveal);ctx.rotate(.30-.345*reveal);
+  ctx.scale(.23+.77*reveal,.11+.89*unfold);
+  const width=365,height=139;
+  ctx.fillStyle='#21192394';ctx.fillRect(-width/2+6,-height/2+9,width,height);
+  const paper=ctx.createLinearGradient(0,-height/2,0,height/2);
+  paper.addColorStop(0,'#f2dfb6');paper.addColorStop(1,'#d7b98a');
+  ctx.fillStyle=paper;ctx.fillRect(-width/2,-height/2,width,height);
+  ctx.strokeStyle='#967c5755';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-width/2,26);ctx.lineTo(width/2,26);ctx.stroke();
+  ctx.globalAlpha*=Math.max(0,Math.min(1,(unfold-.64)/.36));
+  nightText('穿好秋裤',0,20,60);
+  ctx.restore();
+}
+
+async function init(){await CrowRig.load();for(const [name,file]of Object.entries({tree:'background-tree-v3.webp',eave:'background-roof-v2.webp',piece:'assets/piece-blank.webp'})){if(name!=='piece'&&location.search.includes('layout'))continue;const im=new Image();im.src=root+file;try{await im.decode();images[name]=im}catch(e){if(!new URLSearchParams(location.search).has('layout'))throw e}}if(!preview){
+  const nightFiles={night:'../hutong/source/sender-window-v1.webp',cup:'../hutong/assets/enamel-cup.webp',
+    elder:'assets/hutong/sender-v2.webp',neighbor:'assets/hutong/recipient-v2.webp',tug:'assets/hutong/recipient-tuck-v2.webp',
+    river:'assets/hutong/river-v1.webp',gallery:'assets/hutong/gallery-v1.webp',envelope:'assets/hutong/envelope.webp'};
+  await Promise.all(Object.entries(nightFiles).map(async ([name,file])=>{
+    const im=new Image();im.src=root+file;await im.decode();images[name]=im;
+  }));
+  images.neighborLit=lightCast(images.neighbor);images.tugLit=lightCast(images.tug);
+  return {ready:true,fixtures,anchors,images,render,bird,car,roofBackground,roofBird,flock,nightBackground,nightRecipient,nightContact,nightCup,nightSillLetter,
+    nightEnvelope,nightLetter,nightHandoff,nightMist};
+}window.RoostScene={ready:true,fixtures,anchors,images,render};render({placeholder:location.search.includes('layout')});document.querySelector('#fixture').onchange=e=>{cancelAnimationFrame(animation);render({fixture:e.target.value})};document.querySelector('#play').onclick=play;document.querySelector('#save').onclick=()=>{const a=document.createElement('a');a.href=stage.toDataURL();a.download='e12-'+document.querySelector('#fixture').value+'.webp';a.click()};}
+return init();
+  }
+  window.CrowScenes=window.CrowScenes||{};
+  window.CrowScenes.E12=createScene;
+  if(!document.currentScript.hasAttribute('data-game'))createScene(document.querySelector('#stage'),true);
+})();

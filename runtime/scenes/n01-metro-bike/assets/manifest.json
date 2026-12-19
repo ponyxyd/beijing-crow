@@ -1,0 +1,132 @@
+{
+  "canvas": [
+    1080,
+    1920
+  ],
+  "assets": {
+    "background": {
+      "file": "background-v2.webp",
+      "source": [
+        941,
+        1672
+      ],
+      "scale": 1.1483253588516746,
+      "offset": [
+        -0.2870813397129268,
+        0
+      ]
+    },
+    "bike": {
+      "file": "assets/bike.webp",
+      "source": [
+        1586,
+        992
+      ],
+      "crop": [
+        71,
+        64,
+        1448,
+        900
+      ],
+      "transparentRatio": 0.6451047217589391
+    },
+    "commuter-freeze": {
+      "file": "assets/commuter-freeze.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        169,
+        26,
+        626,
+        1499
+      ],
+      "transparentRatio": 0.6840991973876953
+    },
+    "commuter-leave": {
+      "file": "assets/commuter-leave.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        115,
+        39,
+        719,
+        1455
+      ],
+      "transparentRatio": 0.6966692606608073
+    },
+    "commuter-push": {
+      "file": "assets/commuter-push.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        46,
+        18,
+        905,
+        1497
+      ],
+      "transparentRatio": 0.6675554911295573
+    },
+    "commuter-scan": {
+      "file": "assets/commuter-scan.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        170,
+        27,
+        623,
+        1498
+      ],
+      "transparentRatio": 0.6894976298014323
+    },
+    "commuter-search": {
+      "file": "assets/commuter-search.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        166,
+        26,
+        629,
+        1499
+      ],
+      "transparentRatio": 0.685174306233724
+    },
+    "commuter-up": {
+      "file": "assets/commuter-up.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        164,
+        22,
+        632,
+        1503
+      ],
+      "transparentRatio": 0.677026112874349
+    },
+    "commuter-walk": {
+      "file": "assets/commuter-walk.webp",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": [
+        154,
+        42,
+        659,
+        1460
+      ],
+      "transparentRatio": 0.7025922139485677
+    }
+  }
+}

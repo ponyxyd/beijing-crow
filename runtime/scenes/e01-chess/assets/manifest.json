@@ -1,0 +1,141 @@
+{
+  "stage": [
+    1080,
+    1920
+  ],
+  "assets": {
+    "elder-a": {
+      "source": "source/elder-a-v1.webp",
+      "file": "assets/elder-a.webp",
+      "sourceSize": [
+        1162,
+        1354
+      ],
+      "crop": {
+        "x": 98,
+        "y": 71,
+        "width": 815,
+        "height": 1250
+      },
+      "size": [
+        815,
+        1250
+      ],
+      "transparentFraction": 0.6542119098889756
+    },
+    "elder-b": {
+      "source": "source/elder-b-v2-warm-refined.webp",
+      "file": "assets/elder-b.webp",
+      "sourceSize": [
+        1098,
+        1433
+      ],
+      "crop": {
+        "x": 0,
+        "y": 30,
+        "width": 1098,
+        "height": 1365
+      },
+      "size": [
+        1098,
+        1365
+      ],
+      "transparentFraction": 0.5058508968282114,
+      "registration": {
+        "reference": "source/elder-b-v1.webp",
+        "x": 46,
+        "y": 30,
+        "width": 1091,
+        "height": 1286
+      }
+    },
+    "piece-blank": {
+      "source": "source/piece-blank-v1.webp",
+      "file": "assets/piece-blank.webp",
+      "sourceSize": [
+        1610,
+        977
+      ],
+      "crop": {
+        "x": 138,
+        "y": 69,
+        "width": 1315,
+        "height": 863
+      },
+      "size": [
+        256,
+        168
+      ],
+      "transparentFraction": 0.4223170181249484
+    },
+    "bottle-cap": {
+      "source": "source/bottle-cap-v1.webp",
+      "file": "assets/bottle-cap.webp",
+      "sourceSize": [
+        1609,
+        977
+      ],
+      "crop": {
+        "x": 284,
+        "y": 272,
+        "width": 1018,
+        "height": 507
+      },
+      "size": [
+        256,
+        127
+      ],
+      "transparentFraction": 0.749655373783471
+    },
+    "elder-a-react": {
+      "source": "source/elder-a-react-v1.webp",
+      "file": "assets/elder-a-react.webp",
+      "sourceSize": [
+        1013,
+        1553
+      ],
+      "crop": {
+        "x": 0,
+        "y": 3,
+        "width": 975,
+        "height": 1550
+      },
+      "registration": {
+        "x": 112.5,
+        "y": 71,
+        "width": 786,
+        "height": 1250
+      },
+      "size": [
+        786,
+        1250
+      ],
+      "transparentFraction": 0.4647684478371501
+    },
+    "elder-b-react": {
+      "source": "source/elder-b-react-v1.webp",
+      "file": "assets/elder-b-react.webp",
+      "sourceSize": [
+        1125,
+        1398
+      ],
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 1112,
+        "height": 1386
+      },
+      "registration": {
+        "x": 75.5,
+        "y": 30,
+        "width": 1032,
+        "height": 1286
+      },
+      "size": [
+        1032,
+        1286
+      ],
+      "transparentFraction": 0.4721034214618974
+    }
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "canvas": [
+    1080,
+    1920
+  ],
+  "backgroundTransform": {
+    "source": [
+      916,
+      1717
+    ],
+    "scale": 1.1790393013100438,
+    "offset": [
+      0,
+      -52.205240174672554
+    ]
+  },
+  "assets": {
+    "woman-reach": {
+      "source": {
+        "width": 851,
+        "height": 1849
+      },
+      "crop": {
+        "x": 4,
+        "y": 12,
+        "width": 804,
+        "height": 1836
+      },
+      "transparentRatio": 0.44957575441738445,
+      "output": {
+        "width": 402,
+        "height": 918
+      },
+      "file": "assets/woman-reach.webp"
+    },
+    "woman-show": {
+      "source": {
+        "width": 886,
+        "height": 1775
+      },
+      "crop": {
+        "x": 6,
+        "y": 5,
+        "width": 856,
+        "height": 1769
+      },
+      "transparentRatio": 0.43315423012113313,
+      "output": {
+        "width": 428,
+        "height": 885
+      },
+      "file": "assets/woman-show.webp"
+    },
+    "man-speak": {
+      "source": {
+        "width": 902,
+        "height": 1743
+      },
+      "crop": {
+        "x": 22,
+        "y": 13,
+        "width": 845,
+        "height": 1707
+      },
+      "transparentRatio": 0.44695729385708816,
+      "output": {
+        "width": 423,
+        "height": 855
+      },
+      "file": "assets/man-speak.webp"
+    },
+    "woman-lean": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 52,
+        "y": 32,
+        "width": 731,
+        "height": 1587
+      },
+      "transparentRatio": 0.5947581619238212,
+      "output": {
+        "width": 366,
+        "height": 795
+      },
+      "file": "assets/woman-lean.webp"
+    },
+    "man-lean": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 116,
+        "y": 28,
+        "width": 766,
+        "height": 1596
+      },
+      "transparentRatio": 0.5585034290378605,
+      "output": {
+        "width": 383,
+        "height": 798
+      },
+      "file": "assets/man-lean.webp"
+    },
+    "woman-recoil": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 51,
+        "y": 18,
+        "width": 761,
+        "height": 1609
+      },
+      "transparentRatio": 0.5486791147818613,
+      "output": {
+        "width": 381,
+        "height": 806
+      },
+      "file": "assets/woman-recoil.webp"
+    },
+    "man-recoil": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 116,
+        "y": 24,
+        "width": 794,
+        "height": 1603
+      },
+      "transparentRatio": 0.519665792772702,
+      "output": {
+        "width": 397,
+        "height": 802
+      },
+      "file": "assets/man-recoil.webp"
+    },
+    "woman-face": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 81,
+        "y": 33,
+        "width": 794,
+        "height": 1589
+      },
+      "transparentRatio": 0.5376869950846643,
+      "output": {
+        "width": 397,
+        "height": 795
+      },
+      "file": "assets/woman-face.webp"
+    },
+    "man-face": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 118,
+        "y": 141,
+        "width": 763,
+        "height": 1478
+      },
+      "transparentRatio": 0.5707917682748519,
+      "output": {
+        "width": 382,
+        "height": 740
+      },
+      "file": "assets/man-face.webp"
+    },
+    "woman-shield": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 75,
+        "y": 82,
+        "width": 724,
+        "height": 1526
+      },
+      "transparentRatio": 0.5570311168975154,
+      "output": {
+        "width": 362,
+        "height": 763
+      },
+      "file": "assets/woman-shield.webp"
+    },
+    "man-shield": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 67,
+        "y": 45,
+        "width": 840,
+        "height": 1582
+      },
+      "transparentRatio": 0.5222563247122126,
+      "output": {
+        "width": 420,
+        "height": 791
+      },
+      "file": "assets/man-shield.webp"
+    },
+    "woman-point": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 52,
+        "y": 18,
+        "width": 755,
+        "height": 1608
+      },
+      "transparentRatio": 0.5347525422177242,
+      "output": {
+        "width": 378,
+        "height": 805
+      },
+      "file": "assets/woman-point.webp"
+    },
+    "man-touch": {
+      "source": {
+        "width": 958,
+        "height": 1642
+      },
+      "crop": {
+        "x": 115,
+        "y": 26,
+        "width": 781,
+        "height": 1603
+      },
+      "transparentRatio": 0.5067843329714006,
+      "output": {
+        "width": 391,
+        "height": 803
+      },
+      "file": "assets/man-touch.webp"
+    },
+    "book-face": {
+      "source": {
+        "width": 1729,
+        "height": 910
+      },
+      "crop": {
+        "x": 55,
+        "y": 93,
+        "width": 1620,
+        "height": 742
+      },
+      "transparentRatio": 0.27945836696559656,
+      "output": {
+        "width": 768,
+        "height": 352
+      },
+      "file": "assets/book-face.webp"
+    },
+    "book-shield": {
+      "source": {
+        "width": 2172,
+        "height": 724
+      },
+      "crop": {
+        "x": 64,
+        "y": 96,
+        "width": 2048,
+        "height": 463
+      },
+      "transparentRatio": 0.6127776421151165,
+      "output": {
+        "width": 960,
+        "height": 217
+      },
+      "file": "assets/book-shield.webp"
+    },
+    "book-lap": {
+      "source": {
+        "width": 2164,
+        "height": 727
+      },
+      "crop": {
+        "x": 49,
+        "y": 98,
+        "width": 2062,
+        "height": 560
+      },
+      "transparentRatio": 0.2993494903472351,
+      "output": {
+        "width": 512,
+        "height": 139
+      },
+      "file": "assets/book-lap.webp"
+    }
+  },
+  "proceduralAssets": {
+    "hat-mark": {
+      "file": "assets/hat-mark.webp",
+      "size": [
+        64,
+        36
+      ],
+      "source": "scene.js makeMark()",
+      "transparent": true
+    }
+  }
+}
