@@ -25,6 +25,7 @@
   const pulse=(age,start,end)=>Math.sin(Math.PI*clamp((age-start)/(end-start)))**2;
   const moments=new Map();
   const scenes=new Map(),scriptLoads=new Map(),sceneLoads=new Map();
+  const campus=EVENTS.find(event=>event.id==='N02');
   const clamp=v=>Math.max(0,Math.min(1,v));
   const ease=v=>{v=clamp(v);return v*v*(3-2*v);};
   const mix=(a,b,u)=>a+(b-a)*u;
@@ -64,15 +65,18 @@
     $('stamp').style.opacity=$('caw').style.opacity='';
     speechUntil=elapsed;$('retry').onclick=()=>enter(id,{arrival,commute,prologue});
     try{
-      const api=await loadScene(prologue?EVENTS.find(e=>e.id==='N02'):event);
+      if(prologue)await script(campus);
+      const api=await (prologue?CrowScenes.N02.loadOpening():loadScene(event));
       if(commute)await loadScene(EVENTS.find(e=>e.id==='N01'));if(mine!==token)return;
       state.scene=id;current=api;sceneStart=elapsed;
       document.body.classList.toggle('chase',id==='N02'&&!!state.facts.tabOwner);
       $('loading').hidden=true;document.body.classList.toggle('night',id==='E12');document.body.classList.toggle('opening',prologue);$('opening-hook').hidden=true;$('cover-title').hidden=!prologue;
       if(prologue){
         phase='opening';visual={};$('speech').hidden=true;$('title').hidden=true;$('caw').hidden=true;
-        loadScene(event).catch(()=>{});
-        setChoices([{id:'wake',label:'睁开眼'}]);render();return;
+        setChoices([{id:'wake',label:'睁开眼'}]);render();
+        // Give the plaza the full wake animation to load before fetching the bench cutouts.
+        loadScene(event).then(()=>loadScene(campus)).catch(()=>{});
+        return;
       }
       if(!state.seenEvents.includes(id))state.seenEvents.push(id);
       $('location').textContent=event.place;$('progress').textContent=String(EVENTS.indexOf(event)+1).padStart(2,'0')+' / '+String(EVENTS.length).padStart(2,'0');setText(event.title);
@@ -422,6 +426,7 @@
   }
   function chess(take){
     M.evidence(state,'E01','G',take?1:-1);const bird=current.crow;
+    const redPlayer={x:785,y:770};
     if(take){
       run([
         step(220,u=>{visual={bird:{...bird,bow:.12*ease(u)}};}),
@@ -431,7 +436,7 @@
         step(350,u=>{visual={bird:{...bird,bow:.89*(1-ease(u)),mood:'mischievous'},lift:ease(u)};}),
         freezeStep(),
         step(420,u=>{visual={bird:{...bird,x:mix(bird.x,799,ease(u)),y:bird.y-Math.sin(u*Math.PI)*26,mood:'mischievous'}};}),
-        step(1350,u=>{visual={bird:{...bird,x:799,mood:'mischievous'},reaction:ease(u)};},()=>{DemoV2Sound.play('hey');say(perchCalls?'刚才是管我要车呢？':'嘿！我车呢？',1.45,{x:245,y:760});}),
+        step(1350,u=>{visual={bird:{...bird,x:799,mood:'mischievous'},reaction:ease(u)};},()=>{DemoV2Sound.play('hey');say(perchCalls?'刚才是管我要车呢？':'嘿！我车呢？',1.45,redPlayer);}),
         pushStep({x:546,y:1020}),sealStep(COPY.carSeal,2140,true)
       ],()=>{capture('car');finish(COPY.carSeal);});
     }else{
@@ -441,7 +446,7 @@
           const nod=.19*pulse(u,0,.29)+.29*pulse(u,.30,.58)+.47*pulse(u,.59,.97);
           visual.bird={...bird,bow:nod,mood:u>.85?'confused':'unimpressed'};
         },()=>{
-          DemoV2Sound.play('piece');say(perchCalls?'刚才谁喊的将？':'将！',1.2,{x:785,y:770});
+          DemoV2Sound.play('piece');say(perchCalls?'刚才谁喊的将？':'将！',1.2,redPlayer);
         },()=>commit('chess-watch',{chessWatched:true}))
       ],()=>finish('点了三次头。没看懂。'));
     }
@@ -894,7 +899,7 @@
       }
     }else if(part.part==='leave'&&part.from==='E01'){
       const {hasCar}=state.facts;
-      api.render({showCrow:false,carRemoved:hasCar,fixture:{hasCar},reaction:hasCar?1:0});
+      api.render({showCrow:false,carRemoved:hasCar,fixture:{hasCar},reaction:hasCar?1:0,movePiece:state.facts.chessWatched?1:0});
     }
     else if(api?.images.background){
       if(part.part==='city'&&part.backgrounds.length===2){

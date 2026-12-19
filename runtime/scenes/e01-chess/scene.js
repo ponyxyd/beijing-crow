@@ -25,7 +25,7 @@
     [4,0,'将','black'],[3,0,'士','black'],[5,0,'士','black'],[2,0,'象','black'],[6,0,'象','black'],
     [1,2,'马','black'],[7,2,'炮','black'],[0,4,'卒','black'],[4,3,'卒','black'],[8,3,'卒','black'],
     [4,9,'帅','red'],[3,9,'仕','red'],[5,9,'仕','red'],[2,9,'相','red'],[6,9,'相','red'],
-    [1,7,'马','red'],[2,6,'炮','red'],[0,6,'兵','red'],[4,6,'兵','red']
+    [1,7,'马','red'],[2,5,'炮','red'],[0,6,'兵','red'],[4,6,'兵','red']
   ];
   const fixtures={plain:{hasCap:false,hasCar:false},cap:{hasCap:true,hasCar:false}};
   let boardCache;
@@ -98,7 +98,12 @@
     for(const [x,y,w] of [[224,1498,61],[370,1470,58],[687.6,1448.3,56.7],[865.2,1459.6,59.5]]){ctx.beginPath();ctx.ellipse(x,y,w,8,0,0,Math.PI*2);ctx.fill();}
     const [left,right]=options.glance||[0,0];
     drawActor('elder-a',false,left);drawActor('elder-b',false,right);tabletop();ctx.drawImage(boardCache,0,0);
-    for(let [f,r,label,color] of [...pieces].sort((a,b)=>a[0]-b[0])){if(options.movePiece&&label==='炮'&&color==='red')r-=options.movePiece;const [x,y]=boardPoint(f,r);pieceAt(x,y,label,color,42+f*.9,color==='red'?-Math.PI/2:Math.PI/2);}
+    for(let [f,r,label,color] of [...pieces].sort((a,b)=>a[0]-b[0])){
+      // Move to (4,5) to check the general at (4,0) over the pawn at (4,3).
+      if(options.movePiece&&label==='炮'&&color==='red')f+=2*options.movePiece;
+      const [x,y]=boardPoint(f,r);
+      pieceAt(x,y,label,color,42+f*.9,color==='red'?-Math.PI/2:Math.PI/2);
+    }
     if(!fixture.hasCar&&!options.carRemoved){const [x,y]=boardPoint(rook.file,rook.rank);pieceAt(x,y,'车','red',68);}
     drawActor('elder-a',true,left);drawActor('elder-b',true,right);
     if(showCrow){

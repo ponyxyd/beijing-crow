@@ -2,6 +2,18 @@
 (function(){
   'use strict';
   const root=new URL('.',document.currentScript.src).href;
+  // The cover and the bench share one decoded background. People and books can wait.
+  let opening;
+  function loadOpening(){
+    if(!opening){
+      const background=new Image();
+      background.src=root+'background-v1.webp';
+      opening=Promise.all([background.decode(),CrowRig.load()])
+        .then(()=>({images:{background}}))
+        .catch(error=>{opening=null;throw error;});
+    }
+    return opening;
+  }
   async function createScene(stage,preview=false){
   const ctx=stage.getContext('2d',{willReadFrequently:true});
   const images={},manifest={};
@@ -133,10 +145,19 @@
   }
   let animation=0;
   function play(kind){cancelAnimationFrame(animation);const start=performance.now();const frame=now=>{const t=(now-start)/1000;if(kind==='peek'){document.querySelector('#view').value='peek';render({view:'peek',peekProgress:Math.max(0,Math.min(1,(t-.7)/1.1)),time:0});if(t<2.4)animation=requestAnimationFrame(frame)}else{const view=t<.75?'drop':t<1.8?'point':t<3?'touch':'shield';document.querySelector('#view').value=view;render({view,dropProgress:Math.min(1,t/.75),time:0});if(t<3.6)animation=requestAnimationFrame(frame)}};animation=requestAnimationFrame(frame)}
-  async function init(){Object.assign(manifest,await(await fetch(root+'assets/manifest.json')).json());await Promise.all([CrowRig.load(),...Object.entries({background:'background-v1.webp',...Object.fromEntries(Object.entries(manifest.assets).map(([k,v])=>[k,v.file]))}).map(async([name,file])=>{const im=new Image();im.src=root+file;await im.decode();images[name]=im})]);if(!preview)return {ready:true,render,images,placements,anchors,manifest,play};window.CampusScene={ready:true,render,images,placements,anchors,manifest,mark:CrowDrop.preview(),play};render();document.querySelector('#view').onchange=e=>{cancelAnimationFrame(animation);render({view:e.target.value})};document.querySelector('#peek-play').onclick=()=>play('peek');document.querySelector('#drop-play').onclick=()=>play('drop');document.querySelector('#save').onclick=()=>{const a=document.createElement('a');a.download='campus-'+document.querySelector('#view').value+'.webp';a.href=stage.toDataURL();a.click()};}
+  async function init(){
+    const [cover,data]=await Promise.all([loadOpening(),fetch(root+'assets/manifest.json').then(r=>r.json())]);
+    images.background=cover.images.background;
+    Object.assign(manifest,data);
+    await Promise.all(Object.entries(manifest.assets).map(async([name,{file}])=>{
+      const im=new Image();im.src=root+file;await im.decode();images[name]=im;
+    }));
+    if(!preview)return {ready:true,render,images,placements,anchors,manifest,play};
+    window.CampusScene={ready:true,render,images,placements,anchors,manifest,mark:CrowDrop.preview(),play};render();document.querySelector('#view').onchange=e=>{cancelAnimationFrame(animation);render({view:e.target.value})};document.querySelector('#peek-play').onclick=()=>play('peek');document.querySelector('#drop-play').onclick=()=>play('drop');document.querySelector('#save').onclick=()=>{const a=document.createElement('a');a.download='campus-'+document.querySelector('#view').value+'.webp';a.href=stage.toDataURL();a.click()};}
   return init();
   }
   window.CrowScenes=window.CrowScenes||{};
+  createScene.loadOpening=loadOpening;
   window.CrowScenes.N02=createScene;
   if(!document.currentScript.hasAttribute('data-game'))createScene(document.querySelector('#stage'),true);
 })();
