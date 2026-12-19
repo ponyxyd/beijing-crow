@@ -39,10 +39,11 @@
     if(name==='flap')for(let i=0;i<3;i++)burst(.07,.22,'bandpass',500,.9,t+i*.11,260);
     if(name==='cup'){osc('sine',1510,1480,.16,.13);osc('sine',2270,2190,.08,.045);}
     if(name==='apparition'){
+      const holdSeconds=variant;
       burst(.88,.20,'bandpass',340,1.1,t,1650);
       osc('sine',196,74,1.28,.30,t+.64);
       osc('triangle',587,581,1.36,.044,t+.68);
-      for(let i=0;i<5;i++)burst(.14,.14,'bandpass',850,1,t+2.42+i*.106,230);
+      for(let i=0;i<5;i++)burst(.14,.14,'bandpass',850,1,t+2.42+holdSeconds+i*.106,230);
     }
     if(name==='latch')burst(.07,.16,'bandpass',1550,1.5);
     if(name==='bell'){osc('sine',1120,1100,.32,.12);osc('sine',1630,1610,.42,.09,t+.09);}

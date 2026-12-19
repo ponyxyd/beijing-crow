@@ -564,25 +564,31 @@
     const home=base.roostBird;
     const frame=(mail,bird,zoom)=>windowFrame(base,mail,bird,zoom);
     const sill={cup:1,envelope:'sill'};
+    const mistMs=3400,holdMs=1200;
     return [
-      step(1400,u=>frame({cup:0,envelope:'sill',rattle:u*1.4},
+      step(1050,u=>frame({cup:0,envelope:'sill',rattle:u*1.4},
         {...home,bow:.22*ease((u-.2)/.6),mood:'confused'},.12*ease(u)),()=>DemoV2Sound.play('cup')),
-      step(450,u=>frame({cup:0,envelope:'sill'},{...home,bow:.22+.57*ease(u),tailLift:.55*ease(u)})),
-      step(810,u=>frame({...sill,cup:1-(1-u)**3},
+      step(400,u=>frame({cup:0,envelope:'sill'},{...home,bow:.22+.57*ease(u),tailLift:.55*ease(u)})),
+      step(700,u=>frame({...sill,cup:1-(1-u)**3},
         {...home,bow:.79*(1-ease(u/.68))-.12*pulse(u,.48,1),tailLift:.55*(1-ease(u/.48)),mood:'confused'}),
         ()=>DemoV2Sound.play('cup')),
-      step(650,u=>frame({...sill,glint:ease(u)},{...home,bow:.32*ease(u),mood:'confused'})),
-      step(3400,u=>frame({...sill,mist:u},{...home,bow:.32*(1-ease(u/.28))-.19*pulse(u,.15,.96),
-        mood:'confused',mouthOpen:.45*pulse(u,.24,.67)}),()=>DemoV2Sound.play('apparition')),
-      step(620,u=>frame(sill,{...home,bow:.12*Math.sin(Math.PI*u)})),
-      step(1340,u=>frame({...sill,elder:ease(u)},home),()=>DemoV2Sound.play('latch')),
-      step(930,u=>frame({...sill,elder:1,bend:ease((u-.08)/.78)},{...home,bow:.22*ease(u)})),
-      step(1210,u=>frame({cup:1,elder:1,envelope:'offer',pickup:ease(u),reach:0},
+      step(480,u=>frame({...sill,glint:ease(u)},{...home,bow:.32*ease(u),mood:'confused'})),
+      step(mistMs+holdMs,u=>{
+        // Hold the upstroke at its apex while the smoke, bats and watching crow keep moving.
+        const ms=u*(mistMs+holdMs);
+        const mist=(ms-Math.min(holdMs,Math.max(0,ms-mistMs/2)))/mistMs;
+        frame({...sill,mist,drift:u},{...home,bow:.32*(1-ease(mist/.28))-.19*pulse(u,.15,.96),
+          mood:'confused',mouthOpen:.45*pulse(u,.24,.67)});
+      },()=>DemoV2Sound.play('apparition',holdMs/1000)),
+      step(300,u=>frame(sill,{...home,bow:.06*Math.sin(Math.PI*u)})),
+      step(1140,u=>frame({...sill,elder:ease(u)},home),()=>DemoV2Sound.play('latch')),
+      step(800,u=>frame({...sill,elder:1,bend:ease((u-.08)/.78)},{...home,bow:.22*ease(u)})),
+      step(1000,u=>frame({cup:1,elder:1,envelope:'offer',pickup:ease(u),reach:0},
         {...home,bow:.22-.35*ease(u)})),
-      step(520),
-      step(890,u=>frame({cup:1,elder:1,envelope:'offer',pickup:1,reach:.52*ease(u)},
+      step(300),
+      step(760,u=>frame({cup:1,elder:1,envelope:'offer',pickup:1,reach:.52*ease(u)},
         {...home,bow:-.13*(1-ease(u))})),
-      step(1350,null,()=>say(COPY.mailRequest,Infinity,{x:790,y:723}))
+      step(1000,null,()=>say(COPY.mailRequest,Infinity,{x:790,y:723}))
     ];
   }
   function declineMail(){
@@ -772,7 +778,7 @@
   function drawMailProps(mail,bird){
     const [x,y]=birdMouth(bird);
     if(mail.cup!==undefined)current.nightCup(mail.cup,mail.rattle);
-    if(mail.mist!==undefined)current.nightMist(mail.mist);
+    if(mail.mist!==undefined)current.nightMist(mail.mist,mail.drift);
     if(mail.envelope==='mouth'){
       const wind=(mail.wind??0)*(.17+.10*Math.sin(elapsed*23));
       current.nightEnvelope(x-4,y,current.anchors.hutong.letter.width*bird.scale/current.anchors.hutong.home.scale,wind);

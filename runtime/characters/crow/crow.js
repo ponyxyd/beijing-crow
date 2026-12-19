@@ -191,21 +191,23 @@
     const source=(night?nightImages:images).leg;
     at(ctx,...leg.foot,leg.angle,()=>ctx.drawImage(source,0,253,278,86,-38,-24,80,25));
   }
-  function flightWing(ctx,time,far,night){
+  function flightWing(ctx,time,far,night,profile){
     const phase=((time+(far?.035:0))/1.05)%1;
     const lift=phase<.42?Math.cos(Math.PI*phase/.42):-Math.cos(Math.PI*(phase-.42)/.58);
     const up=lift>=0,depth=far?.76:1;
     at(ctx,far?449:428,far?321:343,far?-.12:.025,()=>{
       ctx.scale(depth,depth);
+      if(profile){profile.wing(ctx,lift);return;}
       const spread=smooth(Math.max(0,Math.min(1,(Math.abs(lift)-.18)/.22))),opacity=far?.88:1;
       // A compact side silhouette bridges the wing-plane crossing; no paper-thin feather comb.
       if(spread<1){ctx.globalAlpha=opacity*(1-spread);image(ctx,'wing',-244,-26,278,100,night);}
       if(spread>0){ctx.globalAlpha=opacity*spread;ctx.scale(1,.09+.91*Math.abs(lift));image(ctx,up?'flightUp':'flightDown',-300,up?-265:-12,315,up?292:192,night);}
     });
   }
-  function flightFoot(ctx,x,y,scale,night){
+  function flightFoot(ctx,x,y,scale,night,profile){
     at(ctx,x,y,.12,()=>{
       ctx.scale(scale,scale);
+      if(profile){ctx.fill(profile.foot);return;}
       ctx.strokeStyle=night?'#34303a':LEG.color;ctx.lineCap='round';ctx.lineJoin='round';
       // Keep the folded tarsus, with the same broad paper-cut toes as ground actions.
       ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(3,12,-4,22,-10,29);ctx.stroke();
@@ -214,15 +216,18 @@
       });
     });
   }
-  function drawFlight(ctx,time,mood,scarf,joints,night,p){
+  function drawFlight(ctx,time,mood,scarf,joints,night,p,profile){
     at(ctx,390,365+p.bob,p.angle,()=>{
       ctx.translate(-390,-365);
-      flightWing(ctx,time,true,night);
-      at(ctx,267,386,Math.sin(time/1.05*TAU+.5)*.035,()=>image(ctx,'flightTail',-207,-27,225,82,night));
-      flightFoot(ctx,365,424,.86,night);
-      flightFoot(ctx,414,416,1.04,night);
+      flightWing(ctx,time,true,night,profile);
+      at(ctx,267,386,Math.sin(time/1.05*TAU+.5)*.035,()=>{
+        if(profile)ctx.fill(profile.tail);
+        else image(ctx,'flightTail',-207,-27,225,82,night);
+      });
+      flightFoot(ctx,365,424,.86,night,profile);
+      flightFoot(ctx,414,416,1.04,night,profile);
       image(ctx,'flightBody',220,210,360,232,night);
-      flightWing(ctx,time,false,night);
+      flightWing(ctx,time,false,night,profile);
       if(scarf)at(ctx,467,309,-.14,()=>image(ctx,'scarf',-108,-5,165,129,night));
       at(ctx,484,269,0,()=>{ctx.scale(.78,.78);eye(ctx,mood,time,0,0,night);});
       if(joints){marker(ctx,428,343,'wing');marker(ctx,484,269,'eye');marker(ctx,579,280,'mouth');marker(ctx,267,386,'tail');}
@@ -248,7 +253,7 @@
       ctx.restore();return;
     }
     ctx.translate(-geometry.ground[0],-geometry.ground[1]);
-    if(action==='fly'){drawFlight(ctx,time,mood,scarf,joints,night,p);ctx.restore();return;}
+    if(action==='fly'){drawFlight(ctx,time,mood,scarf,joints,night,p,options.flightProfile);ctx.restore();return;}
     const legs=legsAt(time,action,p,options.reach);
     legs.forEach(leg=>drawLeg(ctx,leg,night));
     at(ctx,geometry.hip[0],geometry.hip[1]+p.bob,p.angle,()=>{

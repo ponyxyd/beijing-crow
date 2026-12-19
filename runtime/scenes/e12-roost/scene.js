@@ -286,28 +286,59 @@ function smoke(t,rise){
   }
   ctx.restore();
 }
-function messenger(t){
+// Cut five swept primaries around each shoulder. Fold them back over the tail on the return stroke.
+const wingUp=new Path2D(`M12 18C-31 -140 -121 -181 -246 -311
+  Q-232 -242 -165 -157Q-247 -190 -323 -263Q-296 -169 -190 -104
+  Q-288 -125 -363 -184Q-302 -77 -194 -57Q-277 -56 -348 -90
+  Q-276 -12 -177 -15Q-235 4 -285 -1Q-189 62 12 18Z`);
+const wingDown=new Path2D(`M10 -12C-9 80 -99 189 -196 224
+  Q-180 195 -142 147Q-220 210 -274 211Q-227 161 -197 117
+  Q-268 160 -326 159Q-261 121 -213 75Q-280 97 -348 89
+  Q-267 68 -187 34Q-273 45 -321 25Q-152 -23 10 -12Z`);
+const spiritProfile={
+  wing(g,lift){
+    const fold=1-Math.abs(lift);
+    g.transform(1-.43*fold,-.13*fold,0,Math.abs(lift),0,24*fold);
+    g.fill(lift>0?wingUp:wingDown);
+  },
+  tail:new Path2D('M18 -12Q-123 -39 -204 -31L-137 -7Q-184 -7 -220 9L-140 19L-181 46Q-82 47 18 16Z'),
+  foot:new Path2D(`M-6 -7L6 -7Q9 10 -2 27
+    C17 22 27 38 19 54Q17 37 5 39Q16 57 -3 67Q4 49 -8 42
+    Q-21 42 -20 56Q-32 39 -15 30Q-6 9 -6 -7Z`)
+};
+// Keep the sloping upper lid of CrowRig's angry eye.
+const spiritEye=new Path2D('M-26 -19Q-8 -13 23 2C12 21 -16 18 -26 -19Z');
+function messengerEye(open){
+  if(!open)return;
+  ctx.globalAlpha*=open;
+  ctx.scale(1,open);
+  pool(ctx,0,0,50,[[0,'#ff251e'],[.34,'#e70b289f'],[1,'#ea174400']]);
+  ctx.clip(spiritEye);
+  pool(ctx,4,2,34,[[0,'#fffbcb'],[.24,'#ffbc83'],[.49,'#ff4028'],[1,'#db042a']]);
+  ctx.fillStyle='#210d21';ctx.beginPath();ctx.moveTo(5,-10);
+  ctx.quadraticCurveTo(12,1,5,13);ctx.quadraticCurveTo(-2,1,5,-10);ctx.fill();
+}
+function messenger(t,open){
   const g=spirit??=layer(580,500);
   g.clearRect(0,0,580,500);
-  const pose={x:275,y:447,scale:.81,time:1.05+1.84*(t-.5),action:'fly'};
+  const pose={x:275,y:483,scale:.81,time:1.05+1.84*(t-.5),action:'fly',flightProfile:spiritProfile};
   CrowRig.draw(g,pose);
   g.save();g.globalCompositeOperation='source-in';g.fillStyle='#150d23';g.fillRect(0,0,580,500);g.restore();
   const [x,y]=CrowRig.worldPoint(pose);
   const a=CrowRig.poseAt(pose.time,'fly').angle;
-  ctx.save();ctx.translate(-275,-205);
+  ctx.save();ctx.translate(-pose.x,242-pose.y);
   nightEnvelope(x-6,y-2,102,.22+.09*Math.sin(t*16));
   ctx.drawImage(g.canvas,0,0);
   ctx.translate(x,y);ctx.rotate(a);ctx.scale(pose.scale,pose.scale);ctx.translate(-95,-11);
-  pool(ctx,0,0,42,[[0,'#fff7be'],[.27,'#ff3339bb'],[1,'#f21d4700']]);
-  ctx.fillStyle='#ed1e3b';polygon([[-87,-6],[0,-9],[12,0],[0,11]]);ctx.fill();
-  ctx.fillStyle='#fff6af';polygon([[-9,-3],[9,-5],[4,6],[-4,6]]);ctx.fill();ctx.restore();
+  messengerEye(open);
+  ctx.restore();
 }
-function bats(t){
+function bats(t,drift){
   // A few scouts circle the moon, then the flock breaks out as the gate closes.
   for(let i=0;i<16;i++){
-    const u=(t-(i<6?.12+i*.053:.66+i%5*.029))/(i<6?.48:.29);
+    const u=i<6?(drift-.12-i*.053)/.48:(t-.66-i%5*.029)/.29;
     if(u<=0||u>=1)continue;
-    const angle=3.05+i*2.24%3.62,range=i<6?197+u*184:98+u*504;
+    const angle=3.05+i*2.24%3.62,range=i<6?228+u*184:98+u*504;
     ctx.save();ctx.globalAlpha*=Math.min(1,u*8,(1-u)*5);
     ctx.translate(594+Math.cos(angle)*range,856+Math.sin(angle)*range-80*u);
     ctx.rotate(.45*Math.sin(i+u*6));
@@ -326,7 +357,7 @@ function bats(t){
     ctx.restore();
   }
 }
-function nightMist(t){
+function nightMist(t,drift=t){
   const fade=(start,end)=>{
     const u=Math.max(0,Math.min(1,(t-start)/(end-start)));return u*u*(3-2*u);
   };
@@ -335,17 +366,17 @@ function nightMist(t){
   ctx.globalAlpha=veil*.83;ctx.fillStyle='#180d2d';ctx.fillRect(0,0,1080,1920);
   ctx.globalAlpha=veil;
   pool(ctx,581,858,465,[[0,'#f2658d'],[.45,'#b33675b0'],[.65,'#853eac77'],[1,'#32136900']]);
-  ctx.globalAlpha=veil*.83;smoke(t,rise);
+  ctx.globalAlpha=veil*.83;smoke(drift,rise);
   ctx.save();ctx.translate(587,818+94*(1-open));
   ctx.globalAlpha=veil*.96;
   ctx.scale(open,open);
   if(open)bloodMoon();
   ctx.restore();
-  ctx.globalAlpha=veil;bats(t);
+  ctx.globalAlpha=veil;bats(t,drift);
   const bird=fade(.21,.39)*fade(.87,.71);
   if(bird){
-    ctx.save();ctx.globalAlpha=bird;ctx.translate(532+103*t,811+105*(1-bird)+12*Math.cos(12*t));
-    ctx.scale(.58+.42*bird,.58+.42*bird);messenger(t);ctx.restore();
+    ctx.save();ctx.globalAlpha=bird;ctx.translate(532+103*t,811+105*(1-bird)+12*Math.cos(12*drift));
+    ctx.scale(.58+.42*bird,.58+.42*bird);messenger(t,fade(.32,.44)*fade(.84,.73));ctx.restore();
   }
   ctx.restore();sealGlow(fade(1,.72));
 }
