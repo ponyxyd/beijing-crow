@@ -6,7 +6,7 @@
   const TIMING={ga:530,turn:360,drop:560,departure:570,arrival:690,settle:260,caption:1670,
     commuteLeave:1230,commuteCity:3650,commuteRecognize:540,commuteLine:2370,commuteHome:1060};
   const COPY={bookSeal:'跟你说过，得用知识武装自己。',peekSeal:'二人世界，实到三位。',
-    mailRequest:'我们吸血鬼寄信，\n就认你们乌鸦。',carSeal:'恭喜你，你在北京有车了。',commuter:'快到了，还有一个小时。'};
+    mailRequest:'我们吸血鬼一直让乌鸦送信，\n多少年的老规矩了',carSeal:'恭喜你，你在北京有车了。',commuter:'快到了，还有一个小时。'};
   const EVENTS=[
     {id:'N03',folder:'n03-sanlitun',place:'北京 · 三里屯',title:'三里屯，捡到宝了。'},
     {id:'N02',folder:'n02-campus-couple',place:'北京 · 冬日校园',title:'长椅上，快亲上了。'},
@@ -25,7 +25,6 @@
   const pulse=(age,start,end)=>Math.sin(Math.PI*clamp((age-start)/(end-start)))**2;
   const moments=new Map();
   const scenes=new Map(),scriptLoads=new Map(),sceneLoads=new Map();
-  const campus=EVENTS.find(event=>event.id==='N02');
   const clamp=v=>Math.max(0,Math.min(1,v));
   const ease=v=>{v=clamp(v);return v*v*(3-2*v);};
   const mix=(a,b,u)=>a+(b-a)*u;
@@ -65,8 +64,7 @@
     $('stamp').style.opacity=$('caw').style.opacity='';
     speechUntil=elapsed;$('retry').onclick=()=>enter(id,{arrival,commute,prologue});
     try{
-      if(prologue)await script(campus);
-      const api=await (prologue?CrowScenes.N02.loadOpening():loadScene(event));
+      const api=await (prologue?CrowOpening.load():loadScene(event));
       if(commute)await loadScene(EVENTS.find(e=>e.id==='N01'));if(mine!==token)return;
       state.scene=id;current=api;sceneStart=elapsed;
       document.body.classList.toggle('chase',id==='N02'&&!!state.facts.tabOwner);
@@ -74,8 +72,8 @@
       if(prologue){
         phase='opening';visual={};$('speech').hidden=true;$('title').hidden=true;$('caw').hidden=true;
         setChoices([{id:'wake',label:'睁开眼'}]);render();
-        // Give the plaza the full wake animation to load before fetching the bench cutouts.
-        loadScene(event).then(()=>loadScene(campus)).catch(()=>{});
+        // Only the plaza is needed during wake-up. The bench preloads on arrival.
+        loadScene(event).catch(()=>{});
         return;
       }
       if(!state.seenEvents.includes(id))state.seenEvents.push(id);
@@ -569,21 +567,22 @@
     return [
       step(1400,u=>frame({cup:0,envelope:'sill',rattle:u*1.4},
         {...home,bow:.22*ease((u-.2)/.6),mood:'confused'},.12*ease(u)),()=>DemoV2Sound.play('cup')),
-      step(450,u=>frame({cup:0,envelope:'sill'}, {...home,x:home.x+6*ease(u),action:'peck',time:u*.28})),
-      step(810,u=>frame({...sill,cup:ease(u)},u<.45?
-        {...home,x:home.x+6+14*Math.sin(Math.PI*u),action:'peck',time:.28+u*.4}:
-        {...home,tilt:-.13*(1-ease((u-.45)/.55)),mood:'confused'}),()=>DemoV2Sound.play('cup')),
-      step(650),
-      step(3400,u=>frame({...sill,mist:u},{...home,bow:-.16*Math.sin(Math.PI*u),mood:'confused'})),
+      step(450,u=>frame({cup:0,envelope:'sill'},{...home,bow:.22+.57*ease(u),tailLift:.55*ease(u)})),
+      step(810,u=>frame({...sill,cup:1-(1-u)**3},
+        {...home,bow:.79*(1-ease(u/.68))-.12*pulse(u,.48,1),tailLift:.55*(1-ease(u/.48)),mood:'confused'}),
+        ()=>DemoV2Sound.play('cup')),
+      step(650,u=>frame({...sill,glint:ease(u)},{...home,bow:.32*ease(u),mood:'confused'})),
+      step(3400,u=>frame({...sill,mist:u},{...home,bow:.32*(1-ease(u/.28))-.19*pulse(u,.15,.96),
+        mood:'confused',mouthOpen:.45*pulse(u,.24,.67)}),()=>DemoV2Sound.play('apparition')),
       step(620,u=>frame(sill,{...home,bow:.12*Math.sin(Math.PI*u)})),
       step(1340,u=>frame({...sill,elder:ease(u)},home),()=>DemoV2Sound.play('latch')),
-      step(930,u=>frame({...sill,elder:1},{...home,bow:-.09*ease(u)})),
+      step(930,u=>frame({...sill,elder:1,bend:ease((u-.08)/.78)},{...home,bow:.22*ease(u)})),
       step(1210,u=>frame({cup:1,elder:1,envelope:'offer',pickup:ease(u),reach:0},
-        {...home,bow:-.09-.04*ease(u)})),
+        {...home,bow:.22-.35*ease(u)})),
       step(520),
       step(890,u=>frame({cup:1,elder:1,envelope:'offer',pickup:1,reach:.52*ease(u)},
         {...home,bow:-.13*(1-ease(u))})),
-      step(1350,null,()=>say(COPY.mailRequest,Infinity,{x:790,y:750}))
+      step(1350,null,()=>say(COPY.mailRequest,Infinity,{x:790,y:723}))
     ];
   }
   function declineMail(){
@@ -750,18 +749,17 @@
   }
   function drawRoost(options=visual){
     const a=current.anchors,isTree=options.roostPlace==='flock';
-    const mail=options.hutong?options.mail:null,shot=mail?.shot??'home';
+    const mail=options.hutong?(options.mail??{cup:0,envelope:'sill'}):null,shot=mail?.shot??'home';
     const bird=options.roostBird;
     ctx.clearRect(0,0,1080,1920);
     if(options.hutong){
       current.nightBackground(options.windowLight,mail);
       if(shot==='door')current.nightRecipient(mail.tug??0);
-      if(mail?.mist!==undefined)current.nightMist(mail.mist);
     }else if(isTree)ctx.drawImage(current.images.tree,0,0,1080,1920);
     else current.roofBackground();
     if(bird.action!=='fly')current.nightContact(bird);
     if(isTree)current.flock(options.gap);
-    if(options.hutong)drawMailProps(mail??{cup:0,envelope:'sill'},bird);
+    if(options.hutong)drawMailProps(mail,bird);
     if(state.facts.hasCar&&options.carStage!=='mouth'&&shot==='home'){
       const dest=options.hutong?a.hutong.car:isTree?a.carTree:a.carEave;
       const u=options.placeProgress??1,restHeight=dest.width*current.images.piece.height/current.images.piece.width;
@@ -773,12 +771,11 @@
   }
   function drawMailProps(mail,bird){
     const [x,y]=birdMouth(bird);
-    if(mail.envelope==='sill')current.nightSillLetter();
     if(mail.cup!==undefined)current.nightCup(mail.cup,mail.rattle);
+    if(mail.mist!==undefined)current.nightMist(mail.mist);
     if(mail.envelope==='mouth'){
       const wind=(mail.wind??0)*(.17+.10*Math.sin(elapsed*23));
-      const left=bird.facing==='left';
-      current.nightEnvelope(x+(left?3:-3),y,bird.scale*211,left?-wind:wind,false,left?'right':'left');
+      current.nightEnvelope(x-4,y,current.anchors.hutong.letter.width*bird.scale/current.anchors.hutong.home.scale,wind);
     }
     if(mail.envelope==='receive')current.nightHandoff(x,y,mail.transfer,mail.stow,mail.flap);
     if(mail.letter>0&&mail.letterOpacity!==0)current.nightLetter(mail.letter,mail.letterOpacity);

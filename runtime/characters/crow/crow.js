@@ -103,6 +103,11 @@
     if(mood==='sad')mood='sad-plead';
     const closed=blink(time);
     ctx.save();ctx.translate(x,y);
+    if(mood==='dozing'){
+      ctx.strokeStyle='#171619';ctx.lineCap='round';ctx.lineWidth=10;
+      ctx.beginPath();ctx.moveTo(-49,-4);ctx.bezierCurveTo(-40,21,-3,21,7,-4);ctx.stroke();
+      ctx.restore();return;
+    }
     if(!emotionEyes[mood])ctx.scale(1,Math.max(.06,1-closed));
     ctx.fillStyle=ctx.createPattern(eyeTexture,'repeat');
     if(emotionEyes[mood])emotionEye(ctx,mood,night,closed);

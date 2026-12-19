@@ -162,6 +162,9 @@ header{top:max(8px,env(safe-area-inset-top));left:6%;z-index:4}
 /* Cover and compact phone controls. */
 #cover-title{color:#ffedbd}
 #cover-title strong{display:block;font-size:2.7em;line-height:1.1;font-weight:inherit}
+@media(min-aspect-ratio:1/2){
+  .opening .story:has(#cover-title:not([hidden])){top:max(11%,calc(env(safe-area-inset-top) + 64px))}
+}
 .opening:has(#cover-title:not([hidden])) .choice{background:#ffedc9;color:#332e35;border-color:#ead8b5;box-shadow:0 3px 0 #49332d52}
 .opening:has(#cover-title:not([hidden])) .choice:after{color:#6a503e}
 .paper-wash{height:30%}
@@ -183,6 +186,7 @@ body:not(.opening) .choice:active{color:#fff9ed;background:#52664e}
 @media(max-aspect-ratio:4/5){
   .decisions[data-count="2"] #choices{grid-template-columns:1fr 1fr}
   .decisions[data-count="2"] .choice{padding-inline:5px;text-align:center}
+  .decisions[data-count="2"] [data-choice="accept-mail"]{padding-inline:2px}
   .decisions[data-count="2"] .choice:after{display:none}
 }
 #stamp{font-size:clamp(24px,7cqw,36px);padding:12px}

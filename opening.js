@@ -8,6 +8,20 @@
   const smooth = u => u * u * (3 - 2 * u);
   const beat = (t, a, b) => smooth(unit(t, a, b));
   const mix = (a, b, u) => a + (b - a) * u;
+  // Perch in the 941 × 1672 winter illustration, just inside the snow line.
+  const branchX = 638, branchY = 927;
+  const coverPose = new URLSearchParams(location.search).get('cover');
+  let dawn;
+  function load() {
+    if (!dawn) {
+      const image = new Image();
+      image.src = 'runtime/scenes/opening/snowy-branch.webp';
+      dawn = Promise.all([image.decode(), CrowRig.load()])
+        .then(() => image)
+        .catch(error => { dawn = null; throw error; });
+    }
+    return dawn;
+  }
   function eyeOpening(t) {
     const wake = beat(t, 0, .32);
     const close = beat(t, .46, .60);
@@ -98,62 +112,101 @@
     const drop = unit(age, dropAt, flapAt);
     const kick = unit(age, flapAt, duration);
     const x = 600 - 56 * reach - 107 * drop;
-    const y = 197 + 231 * drop * drop;
+    // Follow the dip in the new bough until the supporting foot leaves it.
+    const y = 197 + 6 * reach * (1 - drop) + 231 * drop * drop;
     if (age < flapAt) {
       CrowRig.draw(ctx, {x, y, scale: .47, facing: 'left', action: 'idle', reach,
-        tilt: -.10 * reach - .28 * drop, mood: drop ? 'confused' : 'normal', time: 0,
-        eyeTime: 3.02 - .1 * beat(age, pullBackEnd, stepAt + .1)});
+        tilt: -.10 * reach - .28 * drop, mood: drop ? 'confused' : age < pullBackEnd ? 'dozing' : 'normal', time: 0,
+        eyeTime: 2.99 - .07 * beat(age, pullBackEnd, stepAt + .1)});
     } else {
       CrowRig.draw(ctx, {x: x - 97 * kick, y: y + 45 * kick, scale: .47,
         facing: 'left', action: 'fly', mood: 'confused', time: .02 + kick * .32});
     }
   }
 
-  function cover(ctx, display, ratio, campus, clock) {
-    const w = 644, h = w * ratio, left = 436, top = 751 - h * .65;
+  // The two poses use different silhouettes. Snow is drawn in their local coordinates.
+  const sleepCrest = 'M -19 -309 Q -14 -316 2 -320 Q 5 -326 18 -326 L 24 -330 Q 39 -334 48 -330 Q 58 -329 60 -324';
+  const sleepWing = 'M 92 -193 L 100 -197 Q 103 -201 113 -199 L 120 -200 Q 129 -200 133 -195';
+  const sleepFrost = new Path2D(
+    sleepCrest + ' L 48 -321 L 44 -319 L 25 -320 L 20 -317 L 6 -319 L 1 -316 Z ' +
+    sleepWing + ' L 125 -193 L 118 -194 L 114 -191 Z'
+  );
+  const sleepLight = new Path2D(
+    sleepCrest + ' L 46 -326 L 34 -324 L 21 -325 L 12 -322 L 3 -322 L 1 -319 Z ' +
+    sleepWing + ' L 120 -197 L 108 -195 L 103 -196 Z'
+  );
+  const crest = 'M 306 45 Q 323 32 337 37 L 348 36 Q 354 35 361 41 Q 378 43 390 59';
+  const shoulder = 'M 280 226 Q 288 218 304 218 L 312 215 Q 326 211 337 216 L 349 221';
+  const frost = new Path2D(
+    crest + ' L 364 52 L 356 54 L 345 49 L 341 51 L 327 45 Z ' +
+    shoulder + ' L 325 222 L 309 225 L 305 223 Z'
+  );
+  const frostLight = new Path2D(
+    crest + ' L 368 49 L 357 45 L 345 45 L 332 41 Z ' +
+    shoulder + ' L 327 218 L 319 220 L 308 219 L 300 222 Z'
+  );
+  function coverBird(ctx, clock) {
+    // Keep the silhouette about three fruit widths across in either pose.
+    const curled = coverPose === 'sleep';
+    const pose = curled
+      ? {x: 578, y: 940, scale: .9, action: 'sleep', facing: 'left', time: clock}
+      : {x: branchX, y: branchY, scale: .595, action: 'idle', facing: 'left', time: clock,
+         tilt: -.09, mood: coverPose === 'stand' ? 'normal' : 'dozing',
+         bow: coverPose === 'stand' ? .34 : .23 + .026 * Math.sin(clock * 1.65)};
+    ctx.fillStyle = '#48274155';
+    ctx.beginPath();
+    ctx.ellipse(pose.x + (curled ? 20 : 0), pose.y + 2, curled ? 80 : 50, curled ? 6 : 4, -.09, 0, Math.PI * 2);
+    ctx.fill();
+    CrowRig.draw(ctx, pose);
+    if (curled) {
+      ctx.translate(pose.x, pose.y);
+      ctx.scale(pose.scale, pose.scale);
+      ctx.translate(0, -.8 * Math.sin(clock * 1.8));
+    } else {
+      // Follow the rig's hip pivot through the nod, including the mirrored facing.
+      ctx.translate(...CrowRig.worldPoint(pose, 'hip'));
+      ctx.rotate(pose.tilt - CrowRig.poseAt(clock, pose.action, pose.bow).angle);
+      ctx.scale(-pose.scale, pose.scale);
+      const [x, y] = CrowRig.geometry.hip;
+      ctx.translate(-x, -y);
+    }
+    ctx.fillStyle = '#b2b0ca'; ctx.fill(curled ? sleepFrost : frost);
+    ctx.fillStyle = '#ffebd0'; ctx.fill(curled ? sleepLight : frostLight);
+  }
+
+  function cover(ctx, display, ratio, bg, clock) {
+    const w = bg.width, h = w * ratio;
+    const top = (h - bg.height) * (h > bg.height ? .6 : .68);
     ctx.save();
     ctx.scale(display.width / w, display.height / h);
-    if (top < 0) ctx.drawImage(campus.images.background, left, 0, w, 90, 0, 0, w, 1 - top);
-    ctx.drawImage(campus.images.background, -left, -top);
-    const dusk = ctx.createLinearGradient(0, 0, 0, h);
-    dusk.addColorStop(0, '#172437');
-    dusk.addColorStop(.37, '#354668ed');
-    dusk.addColorStop(.61, '#9b738055');
-    dusk.addColorStop(.83, '#302b4266');
-    dusk.addColorStop(1, '#151d31d9');
-    ctx.fillStyle = dusk;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffe3a2';
-    ctx.beginPath(); ctx.arc(127, h * .465, 46, 0, Math.PI * 2); ctx.fill();
-    CrowRig.draw(ctx, {x: 420, y: h * .65 + 3, scale: .89, action: 'sleep', facing: 'left', time: clock});
+    ctx.drawImage(bg, 0, top);
+    // Extend only the empty sky and lake. Preserve the gap between branch and skyline.
+    if (top > 0) {
+      ctx.drawImage(bg, 0, 0, w, 320, 0, 0, w, top + 320);
+      ctx.drawImage(bg, 0, 1450, w, bg.height - 1450, 0, top + 1450, w, h - top - 1450);
+    }
+    ctx.translate(0, top);
+    coverBird(ctx, clock);
     ctx.restore();
   }
-  function draw(ctx, display, ratio, campus, age) {
+  function draw(ctx, display, ratio, bg, age) {
     const crop = age < pullBackEnd ? wakingFrame(age, ratio) : frame(age, ratio);
-    const bg = campus.images.background;
     ctx.save();
     ctx.scale(display.width / crop.width, display.height / crop.height);
     ctx.translate(-crop.x, -crop.y);
-    // Mirror only the blue paper above the original painting's sky edge.
-    if (crop.y < 0) {
-      ctx.save();
-      ctx.scale(1, -1);
-      ctx.drawImage(bg, 0, 0, 1080, 130, 0, 0, 1080, -crop.y + 1);
-      ctx.restore();
-    }
-    ctx.drawImage(bg, 0, 0);
+    // The bird stands at (600, 197) in the wake-up camera.
+    const scale = Math.max(.8, (197 - crop.y) / branchY);
+    ctx.drawImage(bg, 600 - branchX * scale, 197 - branchY * scale, bg.width * scale, bg.height * scale);
     const light = 1 - beat(age, flapAt, duration);
     if (light > 0) {
       ctx.save();
       ctx.globalAlpha = light;
-      const wash = ctx.createLinearGradient(0, -300, 0, 690);
-      wash.addColorStop(0, '#abb9ce20');
-      wash.addColorStop(.55, '#ffdfae63');
-      wash.addColorStop(1, '#eddbbf05');
+      const wash = ctx.createLinearGradient(0, crop.y, 0, crop.y + crop.height * .55);
+      wash.addColorStop(0, '#ece2d1c9');
+      wash.addColorStop(.55, '#fff0dac4');
+      wash.addColorStop(1, '#ffdeaf00');
       ctx.fillStyle = wash;
       ctx.fillRect(crop.x, crop.y, crop.width, crop.height);
-      ctx.fillStyle = '#ffe5b4b8';
-      ctx.beginPath(); ctx.arc(729, -51, 23, 0, 2 * Math.PI); ctx.fill();
       ctx.restore();
     }
     const lookFromOutside = beat(age, pullBackStart + .19, pullBackEnd);
@@ -168,7 +221,7 @@
     ctx.restore();
   }
   window.CrowOpening = {
-    cover, draw, flapAt, duration,
+    load, cover, draw, flapAt, duration,
     eyesClosed: age => eyeOpening(age) < .98,
     reveal: age => beat(age, flapAt, duration),
     title: age => beat(age, pawsInView - .14, pawsInView + .10) * (1 - beat(age, pullBackEnd, dropAt + .02))

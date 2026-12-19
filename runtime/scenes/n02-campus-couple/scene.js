@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const root=new URL('.',document.currentScript.src).href;
-  // The cover and the bench share one decoded background. People and books can wait.
+  // Cache the campus background separately from people and books.
   let opening;
   function loadOpening(){
     if(!opening){
