@@ -165,10 +165,6 @@ function nightBackground(windowLight,mail){
     ctx.save();ctx.globalAlpha=windowLight;ctx.fillStyle=glow;ctx.fillRect(120,570,860,860);ctx.restore();
   }
 }
-function nightText(value,x,y,size,color='#503426'){
-  ctx.save();ctx.fillStyle=color;ctx.textAlign='center';
-  ctx.font='700 '+size+'px "Kaiti SC","KaiTi","PingFang SC",serif';ctx.fillText(value,x,y);ctx.restore();
-}
 // Cut along the quilted shoulder seam. Only the sleeve projects past the masonry.
 const coat=new Path2D('M312 0H702V720H210L281 477Q294 414 271 312L312 255Z');
 const sleeve=new Path2D('M0 253H285Q350 270 358 335Q369 427 318 459L275 481L230 522H0Z');
@@ -409,11 +405,51 @@ function lightCast(source){
   paint.fillStyle=rim;paint.fillRect(0,0,layer.width,layer.height);
   return layer;
 }
-function nightRecipient(tug){
+// Paper cutouts in the 422 x 1040 recipient drawing. The slippers stay on the threshold.
+const jaw='M258 139L242 147L232 144Q230 168 209 189Q178 211 164 177';
+const head=new Path2D(jaw+'H76V0H308V138Z');
+const collar=new Path2D('M145 221Q173 161 226 128L272 154L203 236Z');
+const cloak=new Path2D(jaw+'H0V210H99L105 271Q84 355 46 382H0V1040H422V137Z');
+const leftCuff=new Path2D('M0 212H83L106 272Q157 300 150 354Q117 374 47 343H0Z');
+const rightCuff=new Path2D('M235 318Q323 317 342 397Q330 430 272 417L268 390L230 382Z');
+const lining=new Path2D('M236 331L260 313L293 325L310 427L270 423L264 392L234 382Z');
+const pinch=new Path2D('M15 244Q31 241 46 219L60 237L48 255L28 253L19 265Z');
+const knuckles=new Path2D('M232 349L241 326L266 324L279 342L261 364L239 363Z');
+function nightRecipient(mail,x,y){
   nightContact({x:648,y:1299,scale:1.14});
-  // Switch the aligned silhouettes on the pull, avoiding doubled hands and slippers.
-  if(tug>=.52)ctx.drawImage(images.tugLit,...tuckPose);
-  else ctx.drawImage(images.neighborLit,...recipientPose);
+  const {tug=0,reach=1,lookUp=0,read=0,nod=0,stow=0}=mail;
+  if(tug>=.52){
+    // Settle the shoulders after the pull, keeping the feet fixed.
+    const [x,y,w,h]=tuckPose,lift=9*Math.sin((tug-.52)/.48*Math.PI);
+    ctx.drawImage(images.tugLit,x,y-lift,w,h+lift);
+    return;
+  }
+  const [left,top,w,h]=recipientPose,source=images.neighborLit;
+  const sx=w/source.width,sy=h/source.height;
+  const rest=1-reach,study=read*(1-stow),pull=tug/.52;
+  const grip={x:hutong.recipientGrip.x+56*rest+14*study+93*stow-5*pull,
+              y:hutong.recipientGrip.y+68*rest-35*Math.sin(Math.PI*rest)+19*study+93*stow+19*pull};
+  const support={x:hutong.recipientSupport.x+14*study+6*stow,
+                 y:hutong.recipientSupport.y-24*study+64*stow+23*pull};
+  function part(mask,at,px,py,angle){
+    ctx.save();ctx.translate(at.x,at.y);ctx.rotate(angle);
+    ctx.scale(sx,sy);ctx.translate(-px,-py);ctx.clip(mask);ctx.drawImage(source,0,0);ctx.restore();
+  }
+  ctx.save();ctx.translate(left,top);ctx.scale(sx,sy);
+  ctx.fillStyle='#493b35';ctx.fill(collar);
+  ctx.clip(cloak);ctx.drawImage(source,0,0);
+  // Continue the folds beneath the moving fist.
+  ctx.clip(lining);ctx.drawImage(source,306,387,78,115,233,312,78,115);
+  ctx.restore();
+  const neck={x:left+235*sx+7*rest-6*stow-7*pull,y:top+150*sy+7*stow+4*nod};
+  part(head,neck,235,150,.23*lookUp+.10*rest-.31*study-.46*stow-.11*nod+.33*pull);
+  const near=(mask)=>part(mask,grip,34,251,-1.93*rest*rest-.23*study-2.76*stow);
+  const far=(mask)=>part(mask,support,258,343,.26*study-.94*stow);
+  near(leftCuff);far(rightCuff);
+  if(mail.envelope!=='receive'||stow===1)return;
+  nightHandoff(x,y,mail.transfer,grip,support,mail.flap,stow);
+  if(mail.transfer>=.37)near(pinch);
+  if(mail.transfer>=.87)far(knuckles);
 }
 function nightCup(slide,rattle=0){
   const {x,y,restX}=hutong.cup;
@@ -472,34 +508,47 @@ function windowLetter(x,y,lift,reach){
   nightEnvelope(-w,0,w);
   ctx.restore();
 }
-function nightHandoff(x,y,transfer,stow=0,flap=0){
-  if(stow===1)return;
-  const grip=hutong.recipientGrip,support=hutong.recipientSupport;
+function nightHandoff(x,y,transfer,grip,support,flap=0,stow=0){
+  if(stow>0){
+    // Slide the envelope behind the lapel held by the other hand.
+    const seam=support.x-20*stow;
+    ctx.save();ctx.translate(seam,support.y);
+    polygon([[-150,-80],[21*stow,-80],[0,0],[-29*stow,75],[-150,75]]);ctx.clip();
+    nightEnvelope(grip.x-seam,grip.y-support.y,107,-.13*stow,flap);
+    ctx.restore();
+    return;
+  }
   const reach=Math.min(1,transfer*2.5);
   const left=x-4+(grip.x-x+4)*reach,top=y+(grip.y-y)*reach;
   const settle=Math.max(0,(transfer-.4)/.6);
   const tilt=Math.atan2(support.y-grip.y,support.x-grip.x)*settle;
   const held=hutong.letter.width*hutong.away.scale/hutong.home.scale;
   const width=held+(Math.hypot(support.x-grip.x,support.y-grip.y)-held)*settle;
-  ctx.save();
-  ctx.globalAlpha=Math.min(1,3*(1-stow));
-  ctx.translate(left+(support.x-left)*stow,top+(support.y-top)*stow);
-  ctx.rotate(tilt-.20*stow);ctx.scale(1-.64*stow,1-.64*stow);
-  nightEnvelope(0,0,width,0,flap);
-  ctx.restore();
-  if(reach<.93)return;
-  ctx.save();
-  ctx.beginPath();
-  if(stow<.25){
-    ctx.moveTo(548,936);ctx.lineTo(562,928);ctx.lineTo(570,940);
-    ctx.lineTo(565,946);ctx.lineTo(557,944);ctx.lineTo(551,950);ctx.closePath();
-  }
-  if(settle>.78){
-    ctx.moveTo(654,988);ctx.lineTo(660,979);ctx.lineTo(674,978);ctx.lineTo(678,988);
-    ctx.lineTo(666,997);ctx.lineTo(656,996);ctx.closePath();
-  }
-  ctx.clip();ctx.drawImage(images.neighborLit,...recipientPose);ctx.restore();
+  nightEnvelope(left,top,width,tilt,flap);
 }
+// Hand-lettered “穿好秋裤”. Keep the pen lifts lighter than the downstrokes.
+const noteInk=[
+  [3.4,`M-111 -34q6 3 6 7 M-133 -21q0 6 -4 12
+    M-128 -20C-86 -29 -76 -28 -80 -24l-8 8
+    M-116 -17q-4 8 -13 12 M-102 -18q8 9 19 9
+    M-122 1q12 0 32 -6 M-120 6l-8 8q24 -6 48 -8
+    M-100 -2q2 38 -5 35l-8 -6 M-104 10q-11 13 -34 19`],
+  [3.6,`M-51 -29C-51 -18 -59 1 -64 6q13 3 24 13
+    M-43 -15Q-44 11 -68 27 M-70 -3l33 -9
+    M-35 -19q12 -1 25 -7q2 1 -13 17
+    C-12 0 -15 41 -25 26l-5 -6 M-40 7q17 -6 36 -8`],
+  [3.4,`M29 -27q-9 7 -22 10 M4 -4q9 1 29 -7
+    M21 -19q1 18 -2 48 M18 -6q-6 13 -19 23 M23 -2l9 8
+    M36 -10q1 5 -2 12 M62 -22q-3 8 -11 13
+    M47 -29q3 42 -21 57 M47 -3q8 19 23 26`],
+  [3.5,`M86 -30l6 7 M74 -10q8 -1 21 -8q-4 11 -21 26
+    M85 0q0 19 -2 30 M97 -5l-6 7 6 6
+    M118 -35l6 6 M104 -18q14 -1 36 -7 M104 -18q1 27 -12 43
+    M109 -6q15 -1 27 -5 M124 -19Q118 -4 109 6l25 -5
+    M103 17q22 -5 38 -7 M124 -2q1 21 -1 32`],
+  [2.1,'M-129 -20l11 1 M-23 -10l-4 3 M14 -16l7 -4 M27 27l7 -8 M109 6l6 -2'],
+  [4.7,'M-112 -34l4 4 M-101 8l-1 16 M-54 -16l-5 13 M-18 7v10 M21 -9l-1 21 M47 -22l-1 15 M85 7l-1 13 M123 14v13']
+].map(([width,path])=>[width,new Path2D(path)]);
 function nightLetter(reveal,opacity=1){
   // The unfolded note is a close insert. The envelope stays in the recipient's hand in the wide shot.
   ctx.save();
@@ -507,7 +556,7 @@ function nightLetter(reveal,opacity=1){
   ctx.fillStyle='#1c172650';ctx.fillRect(0,0,1080,1920);
   // The folded sheet lifts out of the held envelope and opens into the reading close-up.
   const unfold=Math.max(0,Math.min(1,(reveal-.20)/.80));
-  ctx.translate(608-68*reveal,969-240*reveal);ctx.rotate(.30-.345*reveal);
+  ctx.translate(625-85*reveal,963-234*reveal);ctx.rotate(-.045*reveal);
   ctx.scale(.23+.77*reveal,.11+.89*unfold);
   const width=365,height=139;
   ctx.fillStyle='#21192394';ctx.fillRect(-width/2+6,-height/2+9,width,height);
@@ -515,9 +564,11 @@ function nightLetter(reveal,opacity=1){
   paper.addColorStop(0,'#f2dfb6');paper.addColorStop(1,'#d7b98a');
   ctx.fillStyle=paper;ctx.fillRect(-width/2,-height/2,width,height);
   ctx.strokeStyle='#967c5755';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(-width/2,26);ctx.lineTo(width/2,26);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-width/2,31);ctx.lineTo(width/2,31);ctx.stroke();
   ctx.globalAlpha*=Math.max(0,Math.min(1,(unfold-.64)/.36));
-  nightText('穿好秋裤',0,20,60);
+  ctx.translate(-1,-8);ctx.transform(1,-.012,-.08,1,0,0);
+  ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle='#482d24';
+  for(const [width,ink] of noteInk){ctx.lineWidth=width;ctx.stroke(ink);}
   ctx.restore();
 }
 
@@ -530,7 +581,7 @@ async function init(){await CrowRig.load();for(const [name,file]of Object.entrie
   }));
   images.neighborLit=lightCast(images.neighbor);images.tugLit=lightCast(images.tug);
   return {ready:true,fixtures,anchors,images,render,bird,car,roofBackground,roofBird,flock,nightBackground,nightRecipient,nightContact,nightCup,
-    nightEnvelope,nightLetter,nightHandoff,nightMist};
+    nightEnvelope,nightLetter,nightMist};
 }window.RoostScene={ready:true,fixtures,anchors,images,render};render({placeholder:location.search.includes('layout')});document.querySelector('#fixture').onchange=e=>{cancelAnimationFrame(animation);render({fixture:e.target.value})};document.querySelector('#play').onclick=play;document.querySelector('#save').onclick=()=>{const a=document.createElement('a');a.href=stage.toDataURL();a.download='e12-'+document.querySelector('#fixture').value+'.webp';a.click()};}
 return init();
   }

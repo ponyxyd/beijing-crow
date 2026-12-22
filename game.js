@@ -123,7 +123,7 @@
       N01:[['ride','跳进车筐','搭便车'],['metro-drop','往车座','空投'],['spare','憋住，','放他走']],
       E04:[['join','一起','冲过去'],['far','躲远点','看热闹'],['sun','找个地方','晒肚皮']],
       E01:[['take','叼走','那枚红车'],['guide','指点一下','大爷'],['nap','蹲树上','打个盹']],
-      E12:[['flock','在市中心','挤一挤'],['eave','再飞一小时','住单间'],['window','去胡同','看亮窗']]
+      E12:[['window','去胡同','窗台睡觉'],['flock','在市中心','挤一挤'],['eave','再飞一小时','住单间']]
     };
     if(state.facts.tabLocation==='hand')options.N02.unshift(['reclaim','抢回我的亮晶晶']);
     if(state.scene==='E12')setText('今晚睡哪儿？');
@@ -775,6 +775,8 @@
     }
     const doorFocus={x:516,y:868},doorZoom=.79;
     const watch={...away,x:away.x-42},land={shot:'door'};
+    const received={...land,envelope:'receive',transfer:1};
+    const reading={...received,read:1,flap:1,letter:1};
     const roofExit={x:1090,y:610,scale:.42},riverEntry={x:-75,y:1480,scale:.48};
     const riverExit={x:1110,y:920,scale:.33},doorEntry={x:-95,y:860,scale:.35};
     const readyBird={...home,x:home.x+19},returnPerch={...home,facing:'left'};
@@ -791,33 +793,33 @@
           x:mix(homeFocus.x,650,ease(u)),y:mix(homeFocus.y,750,ease(u))
         },.12*(1-u)),()=>DemoV2Sound.play('flap')),
       step(2590,u=>frame({shot:'river',travel:u,envelope:'mouth',wind:1},flying(riverEntry,riverExit,u,24))),
-      step(1380,u=>frame({...land,envelope:'mouth',wind:1-u},u===1?away:flying(doorEntry,away,u,60),doorFocus,mix(.46,doorZoom,ease(u)))),
-      step(620),
+      step(1380,u=>frame({...land,envelope:'mouth',wind:1-u,reach:0,lookUp:pulse(u,.12,1)},
+        u===1?away:flying(doorEntry,away,u,60),doorFocus,mix(.46,doorZoom,ease(u)))),
+      step(620,u=>frame({...land,envelope:'mouth',reach:ease(.56*u)},away,doorFocus,doorZoom)),
       step(1580,u=>{
         const lean=ease(u/.44);
         const open=ease((u-.38)/.30);
-        frame({...land,envelope:'receive',transfer:ease((u-.20)/.80)},
+        frame({...land,envelope:'receive',reach:ease(.56+.44*u/.32),transfer:ease((u-.20)/.80)},
           {...away,x:away.x+25*lean-6*open,tilt:.10*lean*(1-open),mouthOpen:.34*open},doorFocus,doorZoom);
       },null,()=>{
         commit('hutong-mail-deliver',{hutongMailDelivered:true});
         capture('hutong-mail');
       }),
       step(650),
-      step(750,u=>frame({...land,envelope:'receive',transfer:1},{
+      step(750,u=>frame({...received,read:ease(u)},{
         ...watch,x:mix(away.x+19,watch.x,ease(u)),action:u<1?'walk':'idle'
       },doorFocus,doorZoom)),
-      step(1780,u=>frame({...land,envelope:'receive',transfer:1,flap:ease(u/.36),
+      step(1780,u=>frame({...received,read:1,flap:ease(u/.36),
         letter:ease((u-.29)/.71)},watch,doorFocus,doorZoom),()=>DemoV2Sound.play('book')),
-      freezeStep(2650,()=>frame({...land,envelope:'receive',transfer:1,flap:1,letter:1},watch,doorFocus,doorZoom)),
+      freezeStep(2650,u=>frame({...reading,nod:pulse(u,.24,.68)},watch,doorFocus,doorZoom)),
       step(1680,u=>{
         const down=ease((u-.30)/.70);
-        frame({...land,envelope:'receive',transfer:1,stow:ease((u-.18)/.46),flap:1,
-          letter:1,letterOpacity:1-ease(u/.28)},watch,{
+        frame({...reading,stow:ease((u-.18)/.56),letterOpacity:1-ease(u/.28)},watch,{
           x:mix(doorFocus.x,ankles.x,down),y:mix(doorFocus.y,ankles.y,down)
         },mix(doorZoom,.46,down));
       }),
       step(840),
-      step(850,u=>frame({...land,tug:ease(u)},watch,ankles,.46)),
+      step(850,u=>frame({...land,stow:1,tug:ease(u)},watch,ankles,.46)),
       step(1180,u=>frame({...land,tug:1},{...watch,tilt:.14*Math.sin(Math.PI*u)},ankles,.46)),
       step(860,u=>frame({...land,tug:1},flying(watch,doorEntry,u,70),ankles,.46),()=>DemoV2Sound.play('flap')),
       step(1640,u=>frame({shot:'river',travel:1-u},flying(riverExit,riverEntry,u,95))),
@@ -920,7 +922,6 @@
     ctx.clearRect(0,0,1080,1920);
     if(options.hutong){
       current.nightBackground(options.windowLight,mail);
-      if(shot==='door')current.nightRecipient(mail.tug??0);
     }else if(isTree)ctx.drawImage(current.images.tree,0,0,1080,1920);
     else {current.roofBackground();addressPlate();}
     if(bird.action!=='fly')current.nightContact(bird);
@@ -947,13 +948,13 @@
   }
   function drawMailProps(mail,bird){
     const [x,y]=birdMouth(bird);
+    if(mail.shot==='door')current.nightRecipient(mail,x,y);
     if(mail.cup!==undefined)current.nightCup(mail.cup,mail.rattle);
     if(mail.mist!==undefined)current.nightMist(mail.mist,mail.drift);
     if(mail.envelope==='mouth'){
       const wind=(mail.wind??0)*(.17+.10*Math.sin(elapsed*23));
       current.nightEnvelope(x-4,y,current.anchors.hutong.letter.width*bird.scale/current.anchors.hutong.home.scale,wind);
     }
-    if(mail.envelope==='receive')current.nightHandoff(x,y,mail.transfer,mail.stow,mail.flap);
     if(mail.letter>0&&mail.letterOpacity!==0)current.nightLetter(mail.letter,mail.letterOpacity);
   }
   function pumpGa(){
@@ -1227,9 +1228,8 @@
     if(key==='sun')api.render({view:'sun',ui:false,time:0,player:{...api.anchors.sun,action:'sit'}});
     if(key==='hutong-mail'){
       api.nightBackground(0,{shot:'door'});
-      api.nightRecipient(0);
       const bird={...api.anchors.hutong.away,x:api.anchors.hutong.away.x+19,night:true,time:0,mouthOpen:.34};
-      api.nightHandoff(...CrowRig.worldPoint(bird),1);
+      api.nightRecipient({envelope:'receive',transfer:1},...CrowRig.worldPoint(bird));
       CrowRig.draw(ctx,bird);
     }else if(id==='E12'&&result.facts.roost==='window'){
       api.nightBackground(1,{cup:1});api.nightCup(1);
