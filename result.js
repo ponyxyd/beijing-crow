@@ -22,12 +22,13 @@
     return canvas;
   }
 
-  // Each crop has headroom for the title. Keep only one print-sized image in memory.
+  // Keep only the print area. Crops reserve headroom for the title.
   const crops={
     peek:[186,418,715],recoil:[64,126,946],hat:[64,126,946],
     metro:[34,232,1030],owl:[8,284,998],car:[367,558,708],
     roost:[82,243,920],eave:[30,242,1020],window:[72,661,596],
-    'hutong-mail':[165,550,692]
+    'hutong-mail':[165,550,692],ring:[155,219,910],basket:[428,612,652],
+    sun:[676,381,404],guide:[39,321,1041],nap:[81,183,531]
   };
   function capture(source,key,facts){
     const shot=key==='roost'&&['window','eave'].includes(facts.roost)?facts.roost:key;
@@ -36,20 +37,8 @@
     return {canvas,shot,facts:{...facts}};
   }
 
-  function copy(result,shot){
-    const lines={
-      peek:'他俩约会，我坐主位。',
-      recoil:'不打扰了，您二位继续。',
-      hat:'知识确实能防身。',
-      metro:'座我占了，你先走吧。',
-      owl:result.facts.owlOutcome==='hold'?'它先闭的眼。':'说好一起上的呢？',
-      car:'没摇号，叼走的。',
-      'hutong-mail':'吸血鬼下单，乌鸦闪送。',
-      roost:'挤一挤，暖和。',
-      eave:'顶层单间，免房租。',
-      window:'灯还亮着。我先睡了。'
-    };
-    return {title:result.highlightKey==='roost'?'明儿再嘎':result.title,note:lines[shot]};
+  function copy(result){
+    return {title:result.title,note:result.bird.note};
   }
 
   function sparkle(g,x,y,r,color){
@@ -65,17 +54,17 @@
   }
 
   // Day and night share the same brush lettering, with a red pen accent on the daytime pun.
-  const emphasis={peek:'嘎',recoil:'嘎',hat:'投',metro:'座',owl:'瞪',car:'车'};
+  const emphasis={peek:'你',recoil:'你',hat:'你',metro:'常',owl:'你',car:'盗',ring:'盗',basket:'贵',guide:'爷',sun:'云',nap:'云'};
   function brushTitle(g,title,shot,night){
-    const size=title.length===6?146:title.length===5?159:193;
+    const size=Math.min(193,Math.floor(915/title.length));
     g.save();
     g.translate(538,night?197:shot==='owl'?161:182);g.rotate(-.04);
     g.textAlign='center';g.lineJoin='round';
     for(let i=0;i<title.length;i++){
       const big=i===0||i===title.length-1;
       g.save();
-      g.translate((i-(title.length-1)*.5)*size*1.04,[0,14,0,-4,-9,5][i]);
-      g.rotate(.55*[-.11,.03,-.015,.11,-.06,.02][i]);
+      g.translate((i-(title.length-1)*.5)*size*1.04,[0,14,0,-4,-9,5][i%6]);
+      g.rotate(.55*[-.11,.03,-.015,.11,-.06,.02][i%6]);
       g.font=size*(big?1.12:.935)+'px CrowBrush,'+sans;
       const c=title[i],metrics=g.measureText(c);
       const y=(metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
@@ -86,6 +75,7 @@
       g.lineWidth=1.8;g.strokeText(c,0,y);g.fillText(c,0,y);
       if(c===emphasis[shot]){
         g.translate(0,y+metrics.actualBoundingBoxDescent+20);
+        g.scale(size/190,size/190);
         g.fillStyle='#bd412c';
         g.fill(new Path2D('M-89 10 Q-53 1 43 -5 Q95 -7 93 -3 Q57 0 21 5 T-83 17 Q-96 16 -89 10'));
       }
@@ -142,7 +132,7 @@
     g.translate(inset,inset);g.scale(artWidth/width,artWidth/width);
     const wash=g.createLinearGradient(0,0,0,500);
     wash.addColorStop(0,night?'#111728ba':'#fff2dcac');
-    if(!night&&['recoil','hat','owl','metro'].includes(shot))wash.addColorStop(.37,'#fff4e0af');
+    if(!night&&['recoil','hat','owl','metro','basket','sun','ring','nap'].includes(shot))wash.addColorStop(.37,'#fff4e0af');
     wash.addColorStop(1,night?'#11172800':'#fff2dc00');
     g.fillStyle=wash;g.fillRect(0,0,width,500);
     brushTitle(g,title,shot,night);
@@ -153,8 +143,11 @@
     g.strokeRect(19,19,width-38,height-38);
     g.save();g.translate(52,1267);g.rotate(-.023);
     g.fillStyle=ink;
-    g.font=Math.min(89,752/note.length)+'px CrowNote,'+sans;
-    g.fillText(note,0,0,730);g.restore();
+    const cut=note.includes('」「')?note.indexOf('」「')+1:note.search(/[，。]/)+1;
+    const lines=note.length>12&&cut?[note.slice(0,cut),note.slice(cut)]:[note];
+    g.font=Math.min(lines.length>1?73:89,735/Math.max(...lines.map(line=>line.length)))+'px CrowNote,'+sans;
+    lines.forEach((line,i)=>g.fillText(line,0,lines.length===1?0:i*74-46,730));
+    g.restore();
     g.fillStyle=ink;
     g.font='49px CrowCut,'+sans;g.fillText('你是北京的一只乌鸦',55,1378);
     g.textAlign='right';g.font='500 37px '+sans;
@@ -163,10 +156,10 @@
     if(preview){
       const top=1000,h=320,back=surface(width,h),seal=surface(width,h);
       back.getContext('2d').drawImage(canvas,0,-top);
-      const sg=seal.getContext('2d');sg.translate(0,-top);postmark(sg,result.name,night);
+      const sg=seal.getContext('2d');sg.translate(0,-top);postmark(sg,result.bird.stamp,night);
       preview.style.top=100*top/height+'%';preview.replaceChildren(back,seal);
     }
-    postmark(g,result.name,night);
+    postmark(g,result.bird.stamp,night);
     return canvas.toDataURL('image/png');
   }
   window.DemoV2Result={capture,copy,ready,render};

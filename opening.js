@@ -3,7 +3,9 @@
   'use strict';
   const lookDownAt = .71, pawsInView = 1.09;
   const pullBackStart = 1.49, pullBackEnd = 1.97;
-  const stepAt = 2.04, dropAt = 2.26, flapAt = 2.62, duration = 2.80;
+  const stepAt = 2.04, dropAt = 2.26, hangAt = 2.62;
+  // Hold the camera and the dangling pose before the first wing beat.
+  const flapAt = hangAt + .75, duration = flapAt + .18;
   const unit = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
   const smooth = u => u * u * (3 - 2 * u);
   const beat = (t, a, b) => smooth(unit(t, a, b));
@@ -30,7 +32,7 @@
   }
 
   function frame(t, ratio) {
-    const fall = beat(t, dropAt, flapAt);
+    const fall = beat(t, dropAt, hangAt);
     const width = mix(376, 433, fall), height = width * ratio;
     return {x: mix(583, 494, fall) - width / 2, y: mix(313, 509, fall) - height, width, height};
   }
@@ -109,11 +111,11 @@
 
   function drawBird(ctx, age) {
     const reach = beat(age, stepAt, dropAt);
-    const drop = unit(age, dropAt, flapAt);
+    const drop = unit(age, dropAt, hangAt);
     const kick = unit(age, flapAt, duration);
-    const x = 600 - 56 * reach - 107 * drop;
-    // Follow the dip in the new bough until the supporting foot leaves it.
-    const y = 197 + 6 * reach * (1 - drop) + 231 * drop * drop;
+    // Let the crest clear the hanging leaf before the pause.
+    const x = 600 - 56 * reach - 80 * drop;
+    const y = 197 + 6 * reach * (1 - drop) + 262 * drop * drop;
     if (age < flapAt) {
       CrowRig.draw(ctx, {x, y, scale: .47, facing: 'left', action: 'idle', reach,
         tilt: -.10 * reach - .28 * drop, mood: drop ? 'confused' : age < pullBackEnd ? 'dozing' : 'normal', time: 0,

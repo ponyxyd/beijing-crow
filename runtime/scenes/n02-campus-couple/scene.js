@@ -27,6 +27,8 @@
     'woman-point':{x:235,y:810,scale:.40},'man-touch':{x:470,y:810,scale:.40}
   };
   const anchors={branch:{x:805,y:751,scale:.56,facing:'left'},bench:{x:562,y:1072,scale:.62,facing:'left'},hat:{opening:[628,827],recoil:[631,829],touch:[626,830],shield:[598,865]},dropPath:{start:[661,721],end:[628,827],scale:.68},books:{lap:[438,1174,198,54],face:[365,887,350,160.3],shield:[345,746,445,100.6]}};
+  const pinch=placements['woman-show'];
+  anchors.pinch=[pinch.x+758*pinch.scale,pinch.y+318*pinch.scale];
   // Follow the fingertips in source coordinates. The knees stay behind the cover.
   const hands={
     'woman-lean':[[408,842],[615,842],[612,949],[603,968],[592,968],[558,949],[534,941],[477,935],[447,923],[408,922]],
@@ -50,8 +52,31 @@
     drawTab?.(x+dx*Math.cos(angle)-dy*Math.sin(angle),y+dx*Math.sin(angle)+dy*Math.cos(angle),lift);
     arm(fingertip);
   }
-  let gameBird=null,onBook=null,bookLower=0,bookLift=0,closeness=0;
+  let gameBird=null,onBook=null,bookLower=0,closeness=0;
   let frameTime=0;const poses=new Map();
+  // Draw in the cropped portrait's coordinates, underneath the existing brows.
+  // The man sits closer to the branch, so his line of sight is steeper.
+  function branchGaze(name,m){
+    const woman=name==='woman-recoil';
+    ctx.translate(m.crop.x,m.crop.y);
+    ctx.scale(m.crop.width/m.output.width,m.crop.height/m.output.height);
+    function eye(x,y,w,h,angle,dx,dy){
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(w,h);
+      ctx.beginPath();ctx.moveTo(-1,.45);ctx.bezierCurveTo(-.60,-.94,.65,-1.5,1,-.23);
+      ctx.bezierCurveTo(1.29,1.16,-.19,1.05,-1,.45);
+      ctx.fillStyle='#f9e4cb';ctx.fill();ctx.clip();
+      ctx.fillStyle='#36241f';ctx.beginPath();ctx.ellipse(dx,dy,.48,.90,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff3de';ctx.beginPath();ctx.ellipse(dx-.13,dy+.14,.10,.12,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+    if(woman){
+      eye(149,78,10,8,-.36,.44,-.36);
+      eye(176,68,4,7,-.25,.41,-.38);
+    }else{
+      eye(177,79,10,8,-.28,.28,-.59);
+      eye(206,69,6,7,-.24,.25,-.57);
+    }
+  }
   function actorImage(name,clip,alpha=1,bounce=0){
     const p=placements[name],m=manifest.assets[name];if(!m)return;
     if(name==='woman-show'&&!clip)clip=torso;
@@ -63,7 +88,9 @@
       ctx.translate(x,925);ctx.rotate(Math.sign(p.angle)*closeness/280);ctx.translate(-x,-925);
     }
     if(clip){ctx.beginPath();clip.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip()}
-    ctx.drawImage(images[name],m.crop.x,m.crop.y,m.crop.width,m.crop.height);ctx.restore();
+    ctx.drawImage(images[name],m.crop.x,m.crop.y,m.crop.width,m.crop.height);
+    if(name.endsWith('-recoil'))branchGaze(name,m);
+    ctx.restore();
   }
   function actor(name,clip){
     if(preview){actorImage(name,clip);return;}
@@ -79,26 +106,22 @@
     if(pose.previous&&u<1)actorImage(pose.previous,clip&&hands[pose.previous]||clip,1-u);
     actorImage(name,clip,pose.previous?u:1,pose.previous?-Math.sin(u*Math.PI)*8:0);
   }
-  function book(kind,lower=0){
-    const pose=anchors.books[kind].map((value,i)=>value+(anchors.books.lap[i]-value)*lower);
-    if(kind==='face')pose[1]-=bookLift;
+  function book(kind){
+    const pose=anchors.books[kind];
     ctx.drawImage(images['book-'+kind],...pose);
-    onBook?.(pose,kind==='lap'?1:lower);
+    onBook?.(pose,kind==='lap'?1:0);
   }
   function stain(view){
     const a=anchors.hat[view]||anchors.hat.touch;
     CrowDrop.stain(ctx,...a,.72);
   }
-  function crow(peek=false,crouch=0,turn=false,time=0,mood='normal'){const a=gameBird|| (peek?anchors.bench:anchors.branch);ctx.save();if(peek&&bookLower<1){
-      // The rim travels with the book. Keep feet and tail behind it until the landing.
-      const {face,lap}=anchors.books;
-      const rim=face[1]+(lap[1]-face[1])*bookLower-bookLift;
-      ctx.beginPath();ctx.rect(0,0,1080,rim+9);ctx.clip();
+  function crow(peek=false,crouch=0,turn=false,time=0,mood='normal'){const a=gameBird|| (peek?anchors.bench:anchors.branch);ctx.save();if(peek&&!bookLower){
+      ctx.beginPath();ctx.rect(0,0,1080,anchors.books.face[1]+9);ctx.clip();
     }if(crouch){ctx.translate(a.x,a.y);ctx.scale(1,1-.09*crouch);ctx.translate(-a.x,-a.y)}CrowRig.draw(ctx,{...a,facing:turn?'right':a.facing,action:'idle',time,mood:peek?'mischievous':mood,scarf:false,...gameBird});ctx.restore()}
   function render(options={}){
     // Reset drawing state between fixtures so masks, transforms and styles cannot carry over.
     onBook=options.onBook;
-    frameTime=options.time||0;gameBird=options.bird||null;bookLower=options.bookLower||0;bookLift=options.bookLift||0;closeness=options.closeness||0;
+    frameTime=options.time||0;gameBird=options.bird||null;bookLower=options.bookLower||0;closeness=options.closeness||0;
     if(!frameTime)poses.clear();
     const {view='opening',ui=true,hatMark=['point','touch','shield'].includes(view),eyesOnly=false,peekProgress=eyesOnly?0:1,dropProgress=.5,showCrow=true,time=0}=options;if(ctx.reset)ctx.reset();else stage.width=stage.width;ctx.drawImage(images.background,0,0);if(view==='background')return;
     ctx.fillStyle='#594b3423';for(const [x,y,w] of [[496,1460,80],[596,1460,80]]){ctx.beginPath();ctx.ellipse(x,y,w,10,0,0,Math.PI*2);ctx.fill()}
@@ -117,7 +140,12 @@
       book('lap');
       ctx.globalAlpha=raise;
     }
-    actor(man);actor(woman);
+    actor(man);
+    if(view==='peek'&&bookLower){
+      // Change the grip and the book together. The landing bird goes in front.
+      actorImage('woman-reach');
+      book('lap');actorImage('woman-reach',hands['woman-reach']);
+    }else actor(woman);
     if(hatMark)stain(view==='point'?'opening':view);
     ctx.globalAlpha=1;
     if(showCrow)crow(view==='peek',1-peekProgress,view==='drop',time,['touch','shield'].includes(view)?'confused':'normal');
@@ -129,7 +157,9 @@
       if(holding)liftTab(options.lift??1,options.onPinch);
     }
     ctx.globalAlpha=raise;
-    if(view==='peek'){if(bookLower===1)book('lap');else book('face',bookLower);if(!bookLower)actor('woman-face',[[249,338],[284,323],[342,329],[349,350],[316,366],[328,395],[303,442],[291,476],[258,479],[246,420]])}
+    if(view==='peek'&&!bookLower){
+      book('face');actorImage('woman-face',[[249,338],[284,323],[342,329],[349,350],[316,366],[328,395],[303,442],[291,476],[258,479],[246,420]]);
+    }
     if(view==='shield')book('shield');
     ctx.globalAlpha=1;
     if(ui)drawUI(view);

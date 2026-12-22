@@ -5,20 +5,54 @@
   async function createScene(canvas,preview=false){
 const g=canvas.getContext('2d',{willReadFrequently:true});
 const images={},manifest={},anchors={canvas:[1080,1920],crow:{x:710,y:802,scale:.56,facing:'left'},dropCrow:{x:684,y:802,scale:.56,facing:'right'},bike:{x:530,y:1140,width:490,height:304.56},saddle:[690,1200],dropPath:{start:[608,751],end:[690,1200]},choices:[[64,1590,952,128],[64,1740,952,128]]};
-const placements={scan:{x:330,y:865,height:580},freeze:{x:330,y:865,height:580},up:{x:330,y:865,height:580},search:{x:330,y:865,height:580},walk:{x:220,y:927,height:510},leave:{x:120,y:865,height:580},push:{x:581,y:866,height:580}};
+const placements={scan:{x:330,y:865,height:580},freeze:{x:330,y:865,height:580},up:{x:330,y:865,height:580},search:{x:330,y:865,height:580},walk:{x:220,y:927,height:510},leave:{x:120,y:865,height:580},push:{x:508,y:881,height:565}};
 let frameTime=0,lastPose=null;
-function actorImage(name,p,clip,alpha=1,bounce=0){const im=images['commuter-'+name],w=p.height*im.width/im.height;g.save();g.globalAlpha=alpha;if(clip){g.beginPath();g.rect(...clip);g.clip()}g.drawImage(im,p.x,p.y+bounce,w,p.height);g.restore();return [p.x,p.y,w,p.height]}
+function actorImage(name,p,clip,alpha=1,bounce=0){
+ const basket=name==='basket',im=images['commuter-'+(basket?'freeze':name)],w=p.height*im.width/im.height;
+ g.save();g.globalAlpha=alpha;
+ if(clip){g.beginPath();g.rect(...clip);g.clip()}
+ if(basket){
+   // Pivot the phone and forearm together, below the sightline to the basket.
+   g.translate(p.x,p.y+bounce);g.scale(w/355,p.height/850);
+   const arm=new Path2D('M201 261 L250 261 L270 168 L355 168 L355 351 L233 351 Z');
+   g.save();g.translate(223,301);g.rotate(.88);g.translate(-223,-301);
+   g.clip(arm);g.drawImage(im,0,0,355,850);g.restore();
+   // Leave an overlap behind the coat so the elbow stays connected.
+   g.clip(new Path2D('M0 0 H355 V167 H263 L244 264 L237 340 H355 V850 H0 Z'));
+   g.drawImage(im,0,0,355,850);
+ }else g.drawImage(im,p.x,p.y+bounce,w,p.height);
+ g.restore();
+}
 function actor(name,p,clip){
  if(preview)return actorImage(name,p,clip);
  if(clip)return actorImage(name,p,clip,lastPose?.alpha??1);
- if(!lastPose||frameTime<lastPose.at||frameTime-lastPose.frame>.25)lastPose={name,p,at:frameTime,previous:null};
+ if(!frameTime||!lastPose||frameTime<lastPose.at||frameTime-lastPose.frame>.25)lastPose={name,p,at:frameTime,previous:null};
  if(lastPose.name!==name)lastPose={name,p,at:frameTime,previous:{name:lastPose.name,p:lastPose.p}};
  const u=Math.max(0,Math.min(1,(frameTime-lastPose.at)/.12));
  if(lastPose.previous&&u<1)actorImage(lastPose.previous.name,lastPose.previous.p,null,1-u);
- lastPose.frame=frameTime;lastPose.p=p;lastPose.alpha=lastPose.previous?u:1;return actorImage(name,p,null,lastPose.alpha,lastPose.previous?-Math.sin(u*Math.PI)*8:Math.sin(frameTime*1.4)*1.5);
+ lastPose.frame=frameTime;lastPose.p=p;lastPose.alpha=lastPose.previous?u:1;return actorImage(name,p,null,lastPose.alpha,name==='push'?0:lastPose.previous?-Math.sin(u*Math.PI)*8:Math.sin(frameTime*1.4)*1.5);
 }
 function shadow(x,y,w){g.fillStyle='#474f4825';g.beginPath();g.ellipse(x,y,w,10,0,0,Math.PI*2);g.fill()}
-function bike(dx=0,parked=true){const b=anchors.bike;shadow(b.x+b.width/2+dx,b.y+b.height-2,b.width*.45);if(parked){g.strokeStyle='#5b5e54';g.lineWidth=6;g.beginPath();g.moveTo(786+dx,1342);g.lineTo(764+dx,1441);g.stroke();}g.drawImage(images.bike,b.x+dx,b.y,b.width,b.height)}
+function bike(dx=0,parked=true){
+ const b=anchors.bike;
+ g.save();g.translate(dx,0);shadow(b.x+b.width/2,b.y+b.height-2,b.width*.45);
+ if(parked){g.strokeStyle='#5b5e54';g.lineWidth=6;g.beginPath();g.moveTo(786,1342);g.lineTo(764,1441);g.stroke();}
+ // Replace the side-view grip above the stem. Both hands use this same bar, even at rest.
+ g.save();g.beginPath();g.rect(b.x,b.y,b.width,b.height);g.rect(795,1140,85,41);g.clip('evenodd');
+ g.drawImage(images.bike,b.x,b.y,b.width,b.height);g.restore();
+ g.strokeStyle='#626871';g.lineWidth=12;g.lineCap='round';g.lineJoin='round';
+ g.beginPath();g.moveTo(865,1185);g.lineTo(822,1139);g.lineTo(736,1122);g.moveTo(822,1139);g.lineTo(827,1101);g.stroke();
+ g.strokeStyle='#3e4d57';g.lineWidth=16;
+ for(const [x,y] of [[736,1122],[827,1101]]){g.beginPath();g.moveTo(x-18,y+2);g.lineTo(x+14,y-2);g.stroke();}
+ g.restore();
+}
+// Redraw only the near rim and wire mesh, keeping the passenger behind them.
+function basketFront(dx){
+ const {x,y,width,height}=anchors.bike;
+ g.save();g.translate(x+dx,y);g.scale(width/560,height/348);
+ g.clip(new Path2D('M402 59 Q460 69 526 59 L508 135 L423 135 Z'));
+ g.drawImage(images.bike,0,0,560,348);g.restore();
+}
 function crow(view,time,bird){
  const perch=view==='drop'?anchors.dropCrow:anchors.crow;
  CrowRig.draw(g,{...perch,tailLift:view==='drop'?1:0,tilt:view==='look-up'?-.06:0,
@@ -30,22 +64,21 @@ function ui(view){g.textAlign='left';g.fillStyle='#54645e';g.font='500 28px "Pin
 function render(options={}){frameTime=options.time||0;const {view='scan',ui:showUI=true,mark:showMark=['hit','search-left','search-right','look-up','leave','left-behind'].includes(view),dropProgress=.58,move=0,time=0,showCrow=true}=options;if(g.reset)g.reset();else canvas.width=canvas.width;const pan=options.pan||0;g.drawImage(images.background,pan,0);if(pan>0)g.drawImage(images.background,pan-1080,0);if(pan<0)g.drawImage(images.background,pan+1080,0);if(view==='background')return;g.save();g.translate(pan,0);sign();
 const hasBike=!['clear'].includes(view);if(hasBike&&view!=='push'&&view!=='approach-bike')bike();
 if(view==='approach'){const p={...placements.walk,x:placements.walk.x+move*110,y:placements.walk.y-move*62,height:510+move*70};shadow(p.x+105,p.y+p.height-1,65);actor('walk',p)}
+// The passenger is below eye level. Reserve the upward glance for the branch.
+if(view==='basket'){shadow(438,1445,67);actor('basket',placements.freeze);}
 if(['scan','drop','hit','search-left','search-right','look-up'].includes(view)){shadow(438,1445,67);const pose=view==='look-up'?'up':view==='search-left'?'search':['hit','search-right'].includes(view)?'freeze':'scan';actor(pose,placements[pose]);}
 if(view==='approach-bike'){
   // Walk behind the bicycle before changing to the two-handed pushing pose.
-  const p={...placements.scan,x:placements.scan.x+move*280,y:placements.scan.y-5*Math.sin(move*2*Math.PI)};
+  const p={...placements.scan,x:placements.scan.x+move*207,y:placements.scan.y-5*Math.sin(move*2*Math.PI)};
   shadow(p.x+108,1445,67);actor('walk',p);bike();
 }
 if(view==='leave'){const p={...placements.leave,x:placements.leave.x-move*450};shadow(p.x+143,1445,70);actor('leave',p)}
 if(view==='push'){g.save();g.beginPath();g.rect(0,0,1080,1920);g.clip();const dx=move*680,p={...placements.push,x:placements.push.x+dx};shadow(p.x+150,p.y+p.height,75);actor('push',p);bike(dx,false);
-// A narrow far-side handlebar supplies perspective absent from the side-view sprite.
-g.save();g.globalAlpha=lastPose?.alpha??1;
-g.strokeStyle='#66747b';g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(814+dx,1111);g.lineTo(863+dx,1166);g.lineTo(908+dx,1088);g.stroke();g.strokeStyle='#3e4d57';g.lineWidth=15;for(const [x,y] of [[814,1111],[908,1088]]){g.beginPath();g.moveTo(x-15+dx,y+3);g.lineTo(x+12+dx,y-3);g.stroke();}
-g.restore();
-actor('push',p,[p.x+209,p.y+225,49,40]);actor('push',p,[p.x+297,p.y+201,58,39]);g.restore();}
+actor('push',p,[p.x+200,p.y+218,52,38]);actor('push',p,[p.x+293,p.y+198,53,39]);g.restore();}
 
 if(showMark&&hasBike)CrowDrop.stain(g,...anchors.saddle,.78);
 if(showCrow)crow(view,time,options.bird);
+if(options.passenger&&hasBike)basketFront(view==='push'?move*680:0);
 if(view==='drop')CrowDrop.fall(g,anchors.dropPath,dropProgress);
 if(showUI)ui(view);g.restore();
 }

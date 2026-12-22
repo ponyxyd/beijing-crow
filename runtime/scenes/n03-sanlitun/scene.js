@@ -282,7 +282,7 @@
     window.CrowScenes.N03=async canvas=>{
       stage=canvas;ctx=stage.getContext('2d');
       await init();
-      return {images,street,streetFrame,chase,bookTab,pinchedTab};
+      return {images,street,streetFrame,chase,bookTab,pinchedTab,carried,tab};
     };
   }else window.Sanlitun={init,draw,images,views,street,pedestrians,isCampus};
 })();
