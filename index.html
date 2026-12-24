@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#e9e1d0">
   <title>你是北京的一只乌鸦</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="game.css?build=8ed84699b79f990e">
-  <link rel="preload" as="font" type="font/woff2" href="assets/type/Brush.woff2?build=8ed84699b79f990e" crossorigin>
+  <link rel="stylesheet" href="game.css?build=8a0c387418441a51">
+  <link rel="preload" as="font" type="font/woff2" href="assets/type/Brush.woff2?build=8a0c387418441a51" crossorigin>
   <link rel="preload" as="image" href="runtime/scenes/opening/snowy-branch.webp" fetchpriority="high">
-  <link rel="preload" as="script" href="runtime/scenes/n03-sanlitun/scene.js?build=8ed84699b79f990e" fetchpriority="low">
+  <link rel="preload" as="script" href="runtime/scenes/n03-sanlitun/scene.js?build=8a0c387418441a51" fetchpriority="low">
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/body.webp">
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/wing-folded.webp">
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/tail.webp">
@@ -21,7 +21,7 @@
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/flight-wing-up-v2.webp">
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/flight-wing-down-v2.webp">
   <link rel="preload" as="image" href="runtime/characters/crow/assets/rig/flight-tail-v2.webp">
-  <meta name="preview-build" content="8ed84699b79f990e">
+  <meta name="preview-build" content="8a0c387418441a51">
 </head>
 <body class="opening">
   <main id="game" aria-label="你是北京的一只乌鸦">
@@ -46,8 +46,13 @@
       <div id="stamp" role="status" hidden></div>
       <div class="decisions">
         <div id="choices" role="group" aria-label="你要做什么"></div>
-        <button id="caw" class="tool" hidden>嘎一声</button>
       </div>
+      <button id="caw" aria-label="嘎一声" hidden>
+        <svg aria-hidden="true" viewBox="0 0 11 18" width="11" height="18">
+          <path d="M2 2L9 5M1 9H8M2 16L9 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>嘎</span>
+      </button>
       <div id="loading" role="status"><span class="loading-bird">鸦</span><p>落到枝头上……</p><button id="retry" hidden>再试一次</button></div>
     </div>
   </main>
@@ -72,14 +77,14 @@
     </details>
   </section>
   <section id="debug-panel" hidden aria-label="调试预览"></section>
-  <script src="runtime/characters/crow/crow.js?build=8ed84699b79f990e"></script>
-  <script src="runtime/scenes/drop.js?build=8ed84699b79f990e"></script>
-  <script src="runtime/scenes/e04-owl/companions.js?build=8ed84699b79f990e"></script>
-  <script src="model.js?build=8ed84699b79f990e"></script>
-  <script src="result.js?build=8ed84699b79f990e"></script>
-  <script src="audio.js?build=8ed84699b79f990e"></script>
-  <script src="opening.js?build=8ed84699b79f990e"></script>
-  <script src="game.js?build=8ed84699b79f990e"></script>
+  <script src="runtime/characters/crow/crow.js?build=8a0c387418441a51"></script>
+  <script src="runtime/scenes/drop.js?build=8a0c387418441a51"></script>
+  <script src="runtime/scenes/e04-owl/companions.js?build=8a0c387418441a51"></script>
+  <script src="model.js?build=8a0c387418441a51"></script>
+  <script src="result.js?build=8a0c387418441a51"></script>
+  <script src="audio.js?build=8a0c387418441a51"></script>
+  <script src="opening.js?build=8a0c387418441a51"></script>
+  <script src="game.js?build=8a0c387418441a51"></script>
   <script>
     // A failed entry script cannot install its own retry handler.
     if (!window.DemoV2Game) {

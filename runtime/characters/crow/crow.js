@@ -11,6 +11,8 @@
     shoulder: [359, 259], legRoots: [[305, 384], [382, 382]], feet: [[305, 514], [385, 514]],
     body: [190, 40, 340, 395], tail: [59, 332, 265, 168], wing: [99, 218, 310, 198]
   };
+  // From above the beak lies on the centerline, forward of the shoulders.
+  const overheadBeak=242;
   const LEG={color:'#302319',highlight:'#493728',upper:54,lower:80};
   const emotionEyes={
     'happy-bright':{shape:'round',pupil:[3,-1,17,20],glints:[[8,-10,5],[-3,7,2.5]]},
@@ -52,6 +54,10 @@
   function worldPoint(options={},kind='mouth') {
     const {x=450,y=570,scale=1,time=0,action='idle',facing='right'}=options;
     const p=poseAt(time,action,options.bow),sign=facing==='left'?-1:1;
+    if(action==='fly'&&options.overhead){
+      const a=options.tilt||0,d=overheadBeak*scale;
+      return [x+d*Math.sin(a),y-d*Math.cos(a)];
+    }
     let local;
     if(action==='fly'){
       const dx=579-390,dy=280-365,c=Math.cos(p.angle),s=Math.sin(p.angle);
@@ -233,6 +239,56 @@
       if(joints){marker(ctx,428,343,'wing');marker(ctx,484,269,'eye');marker(ctx,579,280,'mouth');marker(ctx,267,386,'tail');}
     });
   }
+  function drawOverhead(ctx,time,night,bank,glide){
+    const phase=time/1.05*TAU;
+    const lift=(1-glide)*Math.cos(phase);
+    const paper=(night?nightImages:images).flightBody;
+    at(ctx,0,110,-Math.PI/2-.18*bank+.025*Math.sin(phase-.6),()=>{
+      image(ctx,'flightTail',-201,-67,217,134,night);
+    });
+    ctx.save();ctx.beginPath();ctx.moveTo(0,-115);
+    ctx.bezierCurveTo(-104,-115,-98,105,-36,145);
+    ctx.quadraticCurveTo(0,163,36,145);
+    ctx.bezierCurveTo(98,105,104,-115,0,-115);ctx.clip();
+    ctx.drawImage(paper,240,215,167,186,-90,-120,180,280);
+    ctx.restore();
+    // Cut the bill and crown from the original flight paper.
+    ctx.save();ctx.beginPath();ctx.moveTo(0,-overheadBeak);
+    ctx.quadraticCurveTo(24,-213,31,-161);ctx.lineTo(-31,-161);
+    ctx.quadraticCurveTo(-24,-213,0,-overheadBeak);ctx.clip();
+    ctx.drawImage(paper,579,123,43,30,-32,-overheadBeak,64,82);
+    ctx.fillStyle='#18192b88';ctx.fillRect(0,-overheadBeak,32,82);
+    ctx.restore();
+    ctx.save();ctx.beginPath();ctx.moveTo(0,-185);
+    ctx.bezierCurveTo(-46,-185,-70,-155,-70,-117);
+    ctx.quadraticCurveTo(-70,-90,-83,-74);
+    ctx.quadraticCurveTo(-66,-78,-58,-89);
+    ctx.quadraticCurveTo(-57,-74,-66,-57);
+    ctx.quadraticCurveTo(-57,-57,-51,-66);
+    ctx.quadraticCurveTo(-44,-47,-27,-39);
+    ctx.lineTo(-30,-60);ctx.quadraticCurveTo(-11,-39,8,-37);
+    ctx.lineTo(3,-50);ctx.quadraticCurveTo(20,-38,41,-43);
+    ctx.lineTo(38,-56);ctx.quadraticCurveTo(51,-48,65,-55);
+    ctx.quadraticCurveTo(58,-68,59,-84);
+    ctx.quadraticCurveTo(66,-76,79,-73);
+    ctx.quadraticCurveTo(69,-95,69,-117);
+    ctx.bezierCurveTo(69,-155,46,-185,0,-185);ctx.clip();
+    ctx.drawImage(paper,390,55,167,170,-85,-190,170,160);
+    const rim=ctx.createLinearGradient(-35,-185,12,-42);
+    rim.addColorStop(0,'#d0c4e730');rim.addColorStop(.6,'#9991bd08');rim.addColorStop(1,'#12122455');
+    ctx.fillStyle=rim;ctx.fillRect(-85,-190,170,160);
+    ctx.restore();
+    for(const side of [-1,1]){
+      const pitch=.68*lift+side*bank;
+      const sweep=.03-.14*(1-glide)*Math.sin(phase-.45);
+      at(ctx,side*33,-45,side*sweep,()=>{
+        // Project each wing separately as the bird banks into the turn.
+        ctx.scale(-side*1.12*Math.cos(pitch),1.07);
+        ctx.rotate(-.72);
+        image(ctx,'flightUp',-300,-265,315,292,night);
+      });
+    }
+  }
   function marker(ctx,x,y,label) {
     ctx.save();ctx.fillStyle='#f8c360';ctx.strokeStyle='#72402b';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,5,0,TAU);ctx.fill();ctx.stroke();ctx.fillStyle='#72402b';ctx.font='12px monospace';ctx.fillText(label,x+10,y-9);ctx.restore();
   }
@@ -242,6 +298,10 @@
     const p=poseAt(time,action,options.bow);
     const sign=facing==='left'?-1:1;
     ctx.save();ctx.translate(x+sign*p.travel*scale,y);ctx.rotate(tilt);ctx.scale(sign*p.direction*scale,scale);
+    if(action==='fly'&&options.overhead){
+      drawOverhead(ctx,time,night,options.bank||0,options.glide||0);
+      ctx.restore();return;
+    }
     if(action==='peck'||action==='sleep') {
       const peck=action==='peck';const pulse=Math.pow(Math.max(0,Math.sin(time*4.5)),8);
       ctx.translate(0,peck?0:Math.sin(time*1.8)*1.5);

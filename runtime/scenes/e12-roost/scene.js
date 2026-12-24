@@ -74,6 +74,7 @@ function flock(gap=1){
   companion(neighbors[2],'slim',true,-30*approach);
 }
 let roofPlate,subject,rim;
+const lightSize=740;
 function roofBackground(){
   // Cache the reflected light on the wall and duct separately from the moving bird.
   if(!roofPlate){
@@ -97,22 +98,38 @@ function roofBird(pose){
   }
   const u=Math.max(0,Math.min(1,(x-250)/320));
   if(!u){CrowRig.draw(ctx,pose);return;}
-  const ox=402,oy=516,size=740;
-  subject??=layer(size,size);rim??=layer(size,size);
-  subject.clearRect(0,0,size,size);
-  CrowRig.draw(subject,{...pose,x:ox,y:oy});
-  subject.save();subject.globalAlpha=u*u*(3-2*u);subject.globalCompositeOperation='source-atop';
+  const ox=402,oy=516;
+  beginBirdLight(pose,ox,oy,u*u*(3-2*u));
   pool(subject,ox+122,oy-(sleeping?250:344),222,[[0,'#ffc07668'],[.54,'#ffb0550b'],[1,'#ffbb6300']]);
-  // Subtract an offset silhouette to catch only the edge facing the lamp.
-  rim.clearRect(0,0,size,size);rim.save();rim.drawImage(subject.canvas,0,0);
-  rim.globalCompositeOperation='destination-out';rim.drawImage(subject.canvas,-2.1,2.8);
-  rim.globalCompositeOperation='source-in';
   const light=rim.createLinearGradient(ox+90,oy-240,ox-93,oy);
   light.addColorStop(0,'#ffd59899');light.addColorStop(.45,'#ffb9664a');
   light.addColorStop(.75,'#ffb2620b');light.addColorStop(1,'#ffc27400');
-  rim.fillStyle=light;rim.fillRect(0,0,size,size);rim.restore();
+  endBirdLight(x-ox,y-oy,light,-2.1,2.8);
+}
+function trafficBird(pose,u){
+  // The lamp moves from the left wing to the right as the bird crosses the avenue.
+  const across=2*u-1,center=lightSize/2;
+  beginBirdLight(pose,center,center,1-.26*across*across);
+  subject.fillStyle='#050d2e58';subject.fillRect(0,0,lightSize,lightSize);
+  pool(subject,430+190*across,227+115*across,180,[[0,'#ffbd7828'],[.6,'#ffa8680b'],[1,'#ffa86800']]);
+  const light=rim.createLinearGradient(464,223,246,565);
+  light.addColorStop(0,'#ffe2aaca');light.addColorStop(.45,'#ffc18375');light.addColorStop(1,'#abc5ff20');
+  endBirdLight(pose.x-center,pose.y-center,light,-1.9-3*across,3.8-1.8*across);
+}
+function beginBirdLight(pose,ox,oy,strength){
+  subject??=layer(lightSize,lightSize);rim??=layer(lightSize,lightSize);
+  subject.clearRect(0,0,lightSize,lightSize);
+  CrowRig.draw(subject,{...pose,x:ox,y:oy});
+  subject.save();subject.globalAlpha=strength;subject.globalCompositeOperation='source-atop';
+}
+function endBirdLight(x,y,light,dx,dy){
+  // Subtract an offset silhouette to catch only the edge facing the lamp.
+  rim.clearRect(0,0,lightSize,lightSize);rim.save();rim.drawImage(subject.canvas,0,0);
+  rim.globalCompositeOperation='destination-out';rim.drawImage(subject.canvas,dx,dy);
+  rim.globalCompositeOperation='source-in';
+  rim.fillStyle=light;rim.fillRect(0,0,lightSize,lightSize);rim.restore();
   subject.globalCompositeOperation='source-over';subject.drawImage(rim.canvas,0,0);subject.restore();
-  ctx.drawImage(subject.canvas,x-ox,y-oy);
+  ctx.drawImage(subject.canvas,x,y);
 }
 function rough(place){const sky=ctx.createLinearGradient(0,0,0,1920);sky.addColorStop(0,'#65788c');sky.addColorStop(.62,'#a2b0b7');sky.addColorStop(1,'#777b8c');ctx.fillStyle=sky;ctx.fillRect(0,0,1080,1920);ctx.fillStyle='#687587';for(let i=0;i<7;i++){ctx.fillRect(i*180-30,1370-i%3*70,150,650);ctx.fillStyle='#b7ab86';ctx.fillRect(i*180+20,1450-i%3*70,20,32);ctx.fillStyle='#687587'}ctx.strokeStyle='#51515a';ctx.lineCap='round';if(place==='tree'){ctx.lineWidth=120;ctx.beginPath();ctx.moveTo(1060,1950);ctx.lineTo(1000,300);ctx.lineTo(940,-80);ctx.stroke();ctx.lineWidth=55;ctx.beginPath();ctx.moveTo(50,1130);ctx.quadraticCurveTo(500,1095,1000,1130);ctx.stroke();ctx.lineWidth=27;ctx.beginPath();ctx.moveTo(150,678);ctx.lineTo(790,678);ctx.lineTo(1015,820);ctx.stroke();ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(710,1114);ctx.lineTo(768,1067);ctx.stroke()}else{ctx.fillStyle='#737786';ctx.fillRect(930,560,150,1360);ctx.fillStyle='#858b95';ctx.beginPath();ctx.moveTo(214,1146);ctx.lineTo(1080,1146);ctx.lineTo(1080,1202);ctx.lineTo(214,1202);ctx.closePath();ctx.fill();ctx.fillStyle='#565d70';ctx.fillRect(214,1202,866,190);ctx.fillStyle='#4b5263';ctx.beginPath();ctx.moveTo(700,480);ctx.lineTo(1080,480);ctx.lineTo(1080,610);ctx.lineTo(620,610);ctx.fill()}}
 function shadow(x,y,w){ctx.fillStyle='#25304038';ctx.beginPath();ctx.ellipse(x,y+3,w,8,0,0,Math.PI*2);ctx.fill()}
@@ -145,6 +162,82 @@ function polygon(points){
   ctx.beginPath();
   for(const [x,y] of points)ctx.lineTo(x,y);
   ctx.closePath();
+}
+// Lane center at y=800, perspective slope, signed crawl and stagger on the plate.
+const lanes=[
+  [322,.716,27,-32],[433,.67,13,4],[563,.611,-9,24],[680,.559,-18,-21]
+];
+const carColors=['#575970','#385564','#aca2a4','#484d6e','#905362','#837782','#3b4560','#93999e','#56526c','#494962','#b3a7a6','#77778b','#414858'];
+const carLengths=[1.03,1.17,1,.93,1.12,1,1.05];
+const gaps=[19,13,25,12,16,22,33,14,17,21,13,16,26];
+const carScale=y=>.865+y/2280;
+// Space bumpers in road coordinates, so nearby vehicles grow without touching.
+const queues=lanes.map(([center,slope,travel,start],lane)=>{
+  const cars=[],angle=Math.atan(slope);
+  for(let i=0,y=start;y<1780;i++){
+    const model=(i+3*lane)%carLengths.length,length=carLengths[model];
+    const color=carColors[(i*(lane+1)+lane*5)%carColors.length];
+    const offset=5*Math.sin(13*lane+2.3*i);
+    const headlights=travel>0&&(i+2*lane)%4===0;
+    cars.push({y,length,color,offset,headlights});
+    const gap=gaps[(5*i+2*lane)%gaps.length];
+    const spacing=35*(length+carLengths[(model+1)%carLengths.length])+gap;
+    y+=spacing*carScale(y+42)*Math.cos(angle);
+  }
+  return {center,slope,angle,travel,cars};
+});
+// The right-side lamps overhang the curb and pass in front of the outer queue.
+const streetLamps=new Path2D('M790 630 L797 623 L821 624 L835 635 V688 H829 V640 L822 634 Q797 641 790 630 Z '+
+  'M557 1061 L564 1054 H591 L604 1066 V1120 H598 V1070 L590 1065 Q562 1075 557 1061 Z');
+function trafficView(u){
+  ctx.save();
+  ctx.translate(540,960);ctx.scale(1.3,1.3);
+  ctx.translate(-421-99*u,-910+155*u);
+  ctx.drawImage(images.traffic,0,0);
+  for(const [lane,{center,slope,angle,travel,cars}] of queues.entries()){
+    const approaching=travel>0;
+    const t=Math.max(0,Math.min(1,(u-.11*((lane+1)%4))/.61));
+    const crawl=travel*t*t*(3-2*t);
+    for(const car of cars){
+      const y=car.y+crawl,x=center+(800-y)*slope+car.offset;
+      if(x<-65||x>1005||y<-60||y>1740)continue;
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      const size=carScale(y);
+      ctx.scale(size,size*car.length);
+      ctx.fillStyle='#1c1d4155';
+      ctx.beginPath();ctx.roundRect(-19,-31,42,72,9);ctx.fill();
+      ctx.fillStyle=car.color;
+      ctx.beginPath();ctx.roundRect(-20,-35,40,70,9);ctx.fill();
+      ctx.fillStyle='#30294755';
+      polygon([[15,-27],[20,-27],[20,27],[15,33]]);ctx.fill();
+      ctx.fillStyle='#ffe0ce38';ctx.fillRect(-19,-27,2,53);
+      // From above, the brake lights are visible in both directions.
+      if(!approaching)ctx.scale(1,-1);
+      ctx.fillStyle='#373958';
+      polygon([[-13,5],[13,5],[17,20],[-17,20]]);ctx.fill();
+      polygon([[-16,-23],[16,-23],[13,-14],[-13,-14]]);ctx.fill();
+      ctx.fillStyle='#ffe1c41c';ctx.fillRect(-13,-14,26,19);
+      pool(ctx,0,-35,27,[[0,'#ff503b9e'],[1,'#ff503b00']]);
+      ctx.fillStyle='#ff705b';
+      ctx.fillRect(-17,-34,11,6);ctx.fillRect(6,-34,11,6);
+      if(car.headlights){
+        ctx.fillStyle='#ffe8abd9';
+        ctx.fillRect(-16,29,9,5);ctx.fillRect(7,29,9,5);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.save();ctx.clip(streetLamps);ctx.drawImage(images.traffic,0,0);ctx.restore();
+  // The same light crosses the moving roofs and the painted road.
+  ctx.translate(475,806);ctx.rotate(-.32);ctx.scale(1,.6);
+  pool(ctx,0,0,393,[[0,'#ffd4a929'],[.6,'#ffb78317'],[1,'#ffb78300']]);
+  ctx.restore();
+  // Soften the contrast of distant traffic under the near, unfiltered wings.
+  pool(ctx,540,960,645,[[0,'#ffe4cd30'],[.54,'#ead8eb20'],[1,'#cad3ff00']]);
+  // Keep the title readable when the lit windows pass underneath.
+  const shade=ctx.createLinearGradient(0,0,0,550);
+  shade.addColorStop(0,'#1c2748ac');shade.addColorStop(.65,'#1c27488c');shade.addColorStop(1,'#1c274800');
+  ctx.fillStyle=shade;ctx.fillRect(0,0,1080,550);
 }
 function nightBackground(windowLight,mail){
   if(mail?.shot==='river'){
@@ -573,14 +666,14 @@ function nightLetter(reveal,opacity=1){
 }
 
 async function init(){await CrowRig.load();for(const [name,file]of Object.entries({tree:'background-tree-v3.webp',eave:'background-roof-v2.webp',piece:'assets/piece-blank.webp'})){if(name!=='piece'&&location.search.includes('layout'))continue;const im=new Image();im.src=root+file;try{await im.decode();images[name]=im}catch(e){if(!new URLSearchParams(location.search).has('layout'))throw e}}if(!preview){
-  const nightFiles={night:'../hutong/source/sender-window-v1.webp',cup:'../hutong/assets/enamel-cup.webp',
+  const nightFiles={traffic:'background-traffic-v5.webp',night:'../hutong/source/sender-window-v1.webp',cup:'../hutong/assets/enamel-cup.webp',
     elder:'assets/hutong/sender-v2.webp',neighbor:'assets/hutong/recipient-v2.webp',tug:'assets/hutong/recipient-tuck-v2.webp',
     river:'assets/hutong/river-v2.webp',gallery:'assets/hutong/gallery-v1.webp',envelope:'assets/hutong/envelope.webp'};
   await Promise.all(Object.entries(nightFiles).map(async ([name,file])=>{
     const im=new Image();im.src=root+file;await im.decode();images[name]=im;
   }));
   images.neighborLit=lightCast(images.neighbor);images.tugLit=lightCast(images.tug);
-  return {ready:true,fixtures,anchors,images,render,bird,car,roofBackground,roofBird,flock,nightBackground,nightRecipient,nightContact,nightCup,
+  return {ready:true,fixtures,anchors,images,render,bird,car,roofBackground,roofBird,flock,trafficView,trafficBird,nightBackground,nightRecipient,nightContact,nightCup,
     nightEnvelope,nightLetter,nightMist};
 }window.RoostScene={ready:true,fixtures,anchors,images,render};render({placeholder:location.search.includes('layout')});document.querySelector('#fixture').onchange=e=>{cancelAnimationFrame(animation);render({fixture:e.target.value})};document.querySelector('#play').onclick=play;document.querySelector('#save').onclick=()=>{const a=document.createElement('a');a.href=stage.toDataURL();a.download='e12-'+document.querySelector('#fixture').value+'.webp';a.click()};}
 return init();

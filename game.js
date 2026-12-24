@@ -11,7 +11,7 @@
   const assetVersion=new URL(document.currentScript.src).search;
   const STYLE={width:1080,height:1920,ink:'#3e4d42',paper:'#e9e1d0'};
   const TIMING={ga:530,turn:360,drop:560,departure:570,arrival:690,settle:260,caption:1670,
-    commuteLeave:1230,commuteCity:3650,commuteRecognize:540,commuteLine:2370,commuteHome:1060};
+    commuteLeave:1230,commuteFlock:1800,commuteTraffic:1850,commuteRecognize:540,commuteLine:2370,commuteHome:1060};
   const COPY={bookSeal:'跟你说过，得用知识武装自己。',peekSeal:'二人世界，实到三位。',
     mailRequest:'我们吸血鬼一直让乌鸦送信，\n多少年的老规矩了',carSeal:'恭喜你，你在北京有车了。',commuter:'快到了，还有一个小时。'};
   const EVENTS=[
@@ -25,7 +25,9 @@
   const $=id=>document.getElementById(id),display=$('stage'),screen=display.getContext('2d'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   canvas.width=STYLE.width;canvas.height=STYLE.height;
   const params=new URLSearchParams(location.hash.slice(1)),testMode=params.has('test');
-  let state=M.fresh(Number(params.get('seed'))||123),token=0,current=null,visual={},choices=[],phase='loading';
+  const fixedSeed=params.has('seed')?Number(params.get('seed'))>>>0:null;
+  function newDay(){return M.fresh(fixedSeed??crypto.getRandomValues(new Uint32Array(1))[0]);}
+  let state=newDay(),token=0,current=null,visual={},choices=[],phase='loading';
   let elapsed=0,last=0,timeline=null,freeBird=null,speechUntil=0,speech='',muted=false,queuedGa=false,feedbackUntil=0;
   let gaMotion=null,sceneStart=0,lastResult=null,speechAnchor=null,seal=null,puff=null,cameraPush=0,cameraFocus=null,freezeTime=null;
   let wakeAt=0,perchCalls=0;
@@ -61,7 +63,7 @@
       ?`calc(var(--controls-bottom) + ${$('choices').offsetHeight+74}px)`
       :'calc(var(--controls-bottom) + 60px)';
   }
-  function soundGa(){DemoV2Sound.play('ga',(state.facts.gaCount+state.seed)%3);}
+  function soundGa(){DemoV2Sound.play('ga',(state.facts.gaCount+(fixedSeed??0))%3);}
   function updateSound(){$('sound').textContent=muted?'静音':'有声';$('sound').setAttribute('aria-pressed',String(!muted));}
   function caw(){perchCalls++;speechAnchor='crow';state.facts.gaCount++;soundGa();speech='嘎！';speechUntil=elapsed+.65;}
   function say(text,seconds=1.6,anchor=null){speech=text;speechUntil=elapsed+seconds;speechAnchor=anchor;}
@@ -79,6 +81,8 @@
     // Deferred calls belong to the scene where they were requested.
     queuedGa=false;
     const mine=++token,event=EVENTS.find(e=>e.id===id);if(!event)throw Error('Unknown event: '+id);timeline=null;gaMotion=null;perchCalls=0;freeBird=null;seal=null;puff=null;cameraPush=0;cameraFocus=null;freezeTime=null;$('stamp').hidden=true;$('title').hidden=false;phase='loading';state.scene=id;setChoices([]);$('loading').hidden=current!==null;$('loading').querySelector('p').textContent='落到枝头上……';$('retry').hidden=true;
+    $('caw').hidden=true;
+    $('caw').dataset.scene=id;
     $('stamp').style.opacity=$('caw').style.opacity='';
     speechUntil=elapsed;$('retry').onclick=()=>enter(id,{arrival,commute,prologue});
     try{
@@ -96,7 +100,9 @@
         loadScene(event).catch(()=>{});
         return;
       }
-      DemoV2Sound.music(id==='E12'?'night':'day');
+      // Let the whistle trail off over the turn, before the cut to the evening skyline.
+      if(commute)DemoV2Sound.music(null,.18);
+      else DemoV2Sound.music(id==='E12'?'night':'day');
       if(!state.seenEvents.includes(id))state.seenEvents.push(id);
       $('location').textContent=event.place;$('progress').textContent=String(EVENTS.indexOf(event)+1).padStart(2,'0')+' / '+String(EVENTS.length).padStart(2,'0');setText(event.title);
       visual=id==='N02'?{view:'opening'}:id==='N01'?{view:'scan'}:id==='E04'?{view:'group'}:id==='E01'?{}:{fixture:'flock-before'};
@@ -119,13 +125,16 @@
   function mainChoices(){
     const options={
       N03:[['pull','使劲儿拽'],['slip','突然松嘴'],['call','嘎它一声']],
-      N02:[['ga','嘎一声'],['drop','来个空投'],['quiet','不打扰']],
+      N02:[['ga','嘎一声，','打断他俩'],['drop','来个空投'],['quiet','不打扰']],
       N01:[['ride','跳进车筐','搭便车'],['metro-drop','往车座','空投'],['spare','憋住，','放他走']],
       E04:[['join','一起','冲过去'],['far','躲远点','看热闹'],['sun','找个地方','晒肚皮']],
       E01:[['take','叼走','那枚红车'],['guide','指点一下','大爷'],['nap','蹲树上','打个盹']],
       E12:[['window','去胡同','窗台睡觉'],['flock','在市中心','挤一挤'],['eave','再飞一小时','住单间']]
     };
-    if(state.facts.tabLocation==='hand')options.N02.unshift(['reclaim','抢回我的亮晶晶']);
+    if(state.facts.tabLocation==='hand'){
+      options.N02[0]=['ga','嘎一声，打断他俩'];
+      options.N02.unshift(['reclaim','抢回我的亮晶晶']);
+    }
     if(state.scene==='E12')setText('今晚睡哪儿？');
     setChoices(options[state.scene].map(([id,label,line2])=>({id,label,line2})));
   }
@@ -202,6 +211,8 @@
       step(240,pose('strain')),
       step(730,pose('recoil'),()=>{
         commit('tab-taken',{tabAction:route,tabOwner:route==='pull'?'hero':'rival',tabLocation:'beak'});
+        // Both beaks still touch the tab on the last frame before recoil.
+        capture('tug');
         if(route==='call'){caw();setText('一张嘴，没了。');}
         else {$('title').hidden=true;DemoV2Sound.play('flap');}
       }),
@@ -503,7 +514,12 @@
         visual={view:'retreat',player:bird,hiding:u>.30&&u<.86};
       }),step(430,()=>{visual={view:'retreat'};},null,()=>commit('owl-retreat',{owlOutcome:'retreat'}))],()=>finish('撤的时候，倒是挺齐。'));
     }else if(kind==='hold'){
-      run([step(730,u=>{visual={view:'reveal',player:{...a.front,bow:.12*Math.sin(u*Math.PI)}};}),step(650,()=>{visual={view:'hold'};},null,()=>commit('owl-hold',{owlOutcome:'hold'}))],()=>finish('已读。已睡。'));
+      run([
+        step(730,u=>{visual={view:'reveal',player:{...a.front,bow:.12*Math.sin(u*Math.PI)}};}),
+        step(650,()=>{visual={view:'hold'};},null,()=>{
+          commit('owl-hold',{owlOutcome:'hold'});capture('owl');
+        })
+      ],()=>finish('已读。已睡。'));
     }else if(kind==='far'){
       M.evidence(state,'E04','D',-1);
       const perch={...a.far,x:a.far.x+56};
@@ -543,6 +559,7 @@
   function carGrip(bird,lift=visual.lift??1){
     const [x,y]=birdMouth(bird);
     const direction=bird.facing==='left'?-1:1;
+    if(bird.overhead)return {x:x+24*Math.sin(bird.tilt),y:y-24*Math.cos(bird.tilt),width:88};
     return {x:x+direction*mix(10,25,lift),y:y+12,width:mix(68,88,lift)};
   }
   function drawCar(x,y,width=94,height){
@@ -563,7 +580,10 @@
         step(350,u=>{visual={bird:{...bird,bow:.89*(1-ease(u)),mood:'mischievous'},lift:ease(u)};}),
         freezeStep(),
         step(420,u=>{visual={bird:{...bird,x:mix(bird.x,799,ease(u)),y:bird.y-Math.sin(u*Math.PI)*26,mood:'mischievous'}};}),
-        step(1350,u=>{visual={bird:{...bird,x:799,mood:'mischievous'},reaction:ease(u)};},()=>{DemoV2Sound.play('hey');say(perchCalls?'刚才是管我要车呢？':'嘿！我车呢？',1.45,redPlayer);}),
+        // Clear the bubble before the camera pushes it up into the call button.
+        step(1350,u=>{visual={bird:{...bird,x:799,mood:'mischievous'},reaction:ease(u)};},()=>{
+          DemoV2Sound.play('hey');say(perchCalls?'刚才是管我要车呢？':'嘿！我车呢？',Infinity,redPlayer);
+        },()=>{speechUntil=elapsed;}),
         pushStep({x:546,y:1020}),sealStep(COPY.carSeal,2140,true)
       ],()=>{capture('car');finish(COPY.carSeal);});
       return;
@@ -602,8 +622,7 @@
   }
   function runCommute(){
     const before=state.seenEvents.filter(id=>id!=='E12'),lastScene=before.at(-1)||'E01';
-    const neighborhoods=before.filter(id=>id==='N02'||id==='E04');
-    if(!neighborhoods.length)neighborhoods.push('N01');
+    const skyline=before.includes('N02')?'N02':'N01';
     const metroDuration=TIMING.commuteRecognize+TIMING.commuteLine;
     const lineStart=TIMING.commuteRecognize/metroDuration;
     const metroPass=(start,end)=>u=>{
@@ -624,9 +643,18 @@
         freeBird=u<.32?turnPerched(perch,{...perch,facing:'right'},u/.32)
           :{...perch,x:mix(perch.x,1200,fly),y:mix(perch.y,perch.y-178,fly),action:'fly',facing:'right'};
       }),
-      step(TIMING.commuteCity,u=>{
-        visual={commute:{part:'city',progress:u,from:neighborhoods[0],backgrounds:neighborhoods}};
-        freeBird={x:mix(325,710,ease(u)),y:842-35*Math.sin(u*Math.PI),scale:.59,action:'fly',facing:'right'};
+      step(TIMING.commuteFlock,u=>{
+        visual={commute:{part:'flock',progress:u,from:skyline}};
+        const lookDown=ease((u-.72)/.28);
+        freeBird={x:mix(335,648,u),y:856-55*Math.sin(u*Math.PI),scale:.63,
+          tilt:.24*lookDown,action:'fly',facing:'right'};
+      },()=>DemoV2Sound.music('night')),
+      step(TIMING.commuteTraffic,u=>{
+        visual={commute:{part:'traffic',progress:u}};
+        const bank=Math.sin(u*Math.PI);
+        freeBird={action:'fly',overhead:true,facing:'right',x:mix(429,649,u),y:mix(1124,780,u),
+          scale:.75+.04*bank,tilt:.57,bank:.06*bank,glide:ease((u-.53)/.26),
+          time:.18+u*TIMING.commuteTraffic/1000};
       }),
       step(TIMING.commuteRecognize,metroPass(0,lineStart),()=>{
         if(state.facts.metroRoute==='spare')DemoV2Sound.play('bell');
@@ -733,8 +761,11 @@
         const mist=(ms-Math.min(holdMs,Math.max(0,ms-mistMs/2)))/mistMs;
         frame({...sill,mist,drift:u},{...home,bow:.32*(1-ease(mist/.28))-.19*pulse(u,.15,.96),
           mood:'confused',mouthOpen:.45*pulse(u,.24,.67)});
-      },()=>DemoV2Sound.play('apparition',holdMs/1000)),
-      step(300,u=>frame(sill,{...home,bow:.06*Math.sin(Math.PI*u)})),
+      },()=>{
+        DemoV2Sound.music(null);
+        DemoV2Sound.play('apparition',holdMs/1000);
+      }),
+      step(300,u=>frame(sill,{...home,bow:.06*Math.sin(Math.PI*u)}),()=>DemoV2Sound.music('mail')),
       step(1140,u=>frame({...sill,elder:ease(u)},home),()=>DemoV2Sound.play('latch')),
       step(800,u=>frame({...sill,elder:1,bend:ease((u-.08)/.78)},{...home,bow:.22*ease(u)})),
       step(1000,u=>frame({cup:1,elder:1,envelope:'offer',pickup:ease(u),reach:0},
@@ -833,7 +864,7 @@
     if(!choices.some(x=>x.id===id)||phase==='loading'||phase==='playing'||gaMotion?.park)return;
     if(gaMotion){gaMotion=null;speechUntil=elapsed;}
     if(id==='wake'){
-      DemoV2Sound.music('day');
+      DemoV2Sound.music('wake');
       wakeAt=elapsed;$('cover-title').hidden=true;
       const {flapAt,duration}=CrowOpening;
       run([step(flapAt*1000),step((duration-flapAt)*1000,null,()=>DemoV2Sound.play('flap'))],()=>enter('N03'),'waking');
@@ -912,7 +943,8 @@
     // The beak overlaps the near rim. Keep the glyph upright in either direction.
     if(state.facts.hasCar&&state.facts.carLocation==='mouth'&&visual.carStage!=='placing'&&!gaMotion?.park){const grip=carGrip(bird);drawCar(grip.x,grip.y,grip.width);}
     const pose={action:'idle',facing:'right',time:freezeTime??elapsed,mood:'normal',scarf:false,...bird};
-    if(visual.roostPlace==='eave')current.roofBird(pose);
+    if(pose.overhead)current.trafficBird(pose,visual.commute.progress);
+    else if(visual.roostPlace==='eave')current.roofBird(pose);
     else CrowRig.draw(ctx,pose);
   }
   function drawRoost(options=visual){
@@ -1000,7 +1032,7 @@
     }
     if(gaMotion&&state.scene!=='E12'){options.showCrow=false;if(state.scene==='E04')options.player={hidden:true};}
     if(gaMotion)callResponse(options,elapsed-gaMotion.at);
-    if(state.scene==='N03')drawSanlitun(time);
+    if(state.scene==='N03')drawSanlitun(forCard ? .25 : time);
     else if(state.scene==='N02'&&state.facts.tabOwner)drawBench(options);
     else if(visual.commute)drawCommute(visual.commute);
     else if(state.scene==='E12'&&gaMotion){
@@ -1028,7 +1060,7 @@
       }
       if(state.scene!=='E12')drawBird(bird);
     }
-    drawDetails();present();
+    drawDetails(forCard);present();
     const bubble=$('speech');
     bubble.hidden=elapsed>=speechUntil;
     bubble.classList.toggle('call',speechAnchor==='crow');
@@ -1048,10 +1080,16 @@
         bubble.style.setProperty('--tail-left',Math.max(14,Math.min(2*half-14,x-center+half))+'px');
       }
     }
-    $('caw').hidden=cawHidden();
+    const call=$('caw');
+    call.hidden=cawHidden();
+    // Keep the right edge clear for the sun perch, retreat and passing cyclist.
+    const lower=state.scene==='E04'&&(visual.toSun!==undefined||visual.view==='sun'||visual.view==='retreat')||
+      state.scene==='N01'&&['approach-bike','push','clear'].includes(visual.view);
+    call.classList.toggle('lower',lower);
     const cawLabel=queuedGa?'马上嘎…':perchCalls?'再嘎一声':'嘎一声';
-    if($('caw').textContent!==cawLabel)$('caw').textContent=cawLabel;
-    $('caw').disabled=!!visual.commute||visual.arrivingHome!==undefined||['loading','departing','done','result'].includes(phase)||!player()||player().hidden;
+    if(call.getAttribute('aria-label')!==cawLabel)call.setAttribute('aria-label',cawLabel);
+    call.classList.toggle('queued',queuedGa);
+    call.disabled=!!visual.commute||visual.arrivingHome!==undefined||['loading','departing','done','result'].includes(phase)||!player()||player().hidden;
   }
   function drawClock(alpha){
     ctx.save();ctx.translate(788,416);ctx.globalAlpha=alpha;
@@ -1073,68 +1111,55 @@
     disk(0,0,10,'#b4492e');disk(0,0,4,'#f6ce83');
     ctx.restore();
   }
+  // Stagger the wing beats and let the closer birds overtake the distant pair.
+  const commuters=[
+    [640,960,1015,.34,.30],[117,575,1030,.37,.68],[325,810,1220,.43,.12],
+    [-180,390,1240,.40,.51],[-325,588,1460,.48,.87]
+  ];
   function drawCommute(part){
-    const api=scenes.get(part.from),u=part.progress;
+    const u=part.progress;
+    if(part.part==='traffic'){
+      current.trafficView(u);
+      return;
+    }
+    const api=scenes.get(part.from);
+    if(part.part==='flock'){
+      // Track above the rooftops, keeping the bench and pavement out of view.
+      ctx.drawImage(api.images.background,70+236*u,48*(1-u),450,800,0,0,1080,1920);
+      const dusk=ctx.createLinearGradient(0,0,0,1920);
+      dusk.addColorStop(0,'#16254bee');dusk.addColorStop(.46,'#384c798c');
+      dusk.addColorStop(.64,'#ac656046');dusk.addColorStop(1,'#1e2c54c9');
+      ctx.fillStyle=dusk;ctx.fillRect(0,0,1080,1920);
+      for(const [start,end,y,scale,offset] of commuters){
+        CrowRig.draw(ctx,{x:mix(start,end,u),y:y-28*Math.sin(Math.PI*(u+offset)),scale,
+          action:'fly',time:elapsed+offset,facing:'right',night:true});
+      }
+      drawClock(ease(u/.14)*ease((1-u)/.16));
+      return;
+    }
     if(part.part==='metro'){
-      const {view,move}=part,metro=scenes.get('N01');
+      const {view,move}=part;
       if(view==='walk'){
-        ctx.drawImage(metro.images.background,0,0,1080,1920);
-        const im=metro.images['commuter-walk'];
+        ctx.drawImage(api.images.background,0,0,1080,1920);
+        const im=api.images['commuter-walk'];
         ctx.drawImage(im,330,900,510*im.width/im.height,510);
       }else{
-        metro.render({view,mark:!!state.facts.metroDrop,move,ui:false,showCrow:false,time:elapsed});
+        api.render({view,mark:!!state.facts.metroDrop,move,ui:false,showCrow:false,time:elapsed});
       }
-    }else if(part.part==='leave'&&part.from==='E01'){
+      const night=ctx.createLinearGradient(0,0,0,1920);
+      night.addColorStop(0,'#142345f7');night.addColorStop(.45,'#29386489');night.addColorStop(1,'#212b5169');
+      ctx.fillStyle=night;
+    }else{
       const {hasCar,chessAdvised}=state.facts;
       api.render({showCrow:false,time:elapsed,branch:true,fixture:{hasCar},reaction:hasCar||chessAdvised?1:0});
+      ctx.fillStyle=`rgba(38,52,86,${.08+.35*u})`;
     }
-    else if(api?.images.background){
-      if(part.part==='city'&&part.backgrounds.length===2){
-        const second=scenes.get(part.backgrounds[1]).images.background;
-        const fade=ease((u-.42)/.16);
-        ctx.drawImage(api.images.background,mix(88,-88,clamp(u/.58)),0,1080,1920);
-        ctx.save();
-        ctx.globalAlpha=fade;
-        ctx.drawImage(second,mix(88,-88,clamp((u-.42)/.58)),0,1080,1920);
-        ctx.restore();
-      }
-      else ctx.drawImage(api.images.background,0,0,1080,1920);
-    }
-    else ctx.drawImage(current.images.tree,0,0,1080,1920);
-    ctx.fillStyle=part.part==='leave'?'#263456'+Math.round((.08+.35*u)*255).toString(16).padStart(2,'0'):part.part==='city'?'#2330538f':'#2c365b66';ctx.fillRect(0,0,1080,1920);
-    if(part.part==='city'){
-      const dusk=ctx.createLinearGradient(0,1130,0,1740);
-      dusk.addColorStop(0,'#28344b00');dusk.addColorStop(.56,'#354258e6');dusk.addColorStop(1,'#28344bf5');
-      ctx.fillStyle=dusk;ctx.fillRect(0,1130,1080,790);
-      ctx.fillStyle='#25334a';ctx.fillRect(0,1512,1080,16);
-      ctx.fillStyle='#c4bdab';ctx.fillRect(0,1508,1080,4);
-      for(let i=0;i<14;i++){
-        const x=131*i-485*u;
-        if(x<-110||x>1080)continue;
-        ctx.save();ctx.translate(x,1498);ctx.scale(i%4===2?1.08:.92,i%3===1?1.16:1);
-        ctx.fillStyle=i%3?'#202c42':'#283750';
-        ctx.beginPath();ctx.moveTo(0,1);ctx.quadraticCurveTo(2,-17,23,-18);
-        ctx.lineTo(39,-35);ctx.lineTo(75,-35);ctx.lineTo(91,-19);
-        ctx.quadraticCurveTo(109,-17,104,4);ctx.lineTo(0,4);ctx.fill();
-        ctx.fillStyle='#858fa2';ctx.beginPath();ctx.moveTo(31,-19);ctx.lineTo(42,-31);
-        ctx.lineTo(54,-31);ctx.lineTo(54,-19);ctx.fill();
-        ctx.fillRect(59,-31,15,12);
-        ctx.fillStyle='#182439';
-        for(const wheel of [23,82]){ctx.beginPath();ctx.arc(wheel,3,8,0,Math.PI*2);ctx.fill();}
-        ctx.fillStyle='#ffdb8d';ctx.fillRect(0,-10,14,7);
-        ctx.fillStyle='#d96951';ctx.fillRect(97,-11,8,9);ctx.restore();
-      }
-      drawClock(ease(u/.12)*ease((1-u)/.10));
-      for(let i=0;i<5;i++){
-        const flight=u-i*.12;
-        if(flight<=0)continue;
-        const y=988+(i%2)*126+i*20-44*Math.sin(Math.PI*flight);
-        CrowRig.draw(ctx,{x:140+flight*900,y,scale:.16+i%2*.035,action:'fly',time:elapsed+i*.21,facing:'right',scarf:false,night:true});
-      }
-    }
+    ctx.fillRect(0,0,1080,1920);
   }
-  function drawPuff(x,y,age){
+  function drawPuff(x,y,age,saddleCard=false){
     if(age>=.6)return;
+    // Keep the sound effect clear of both the saddle and the handlebar.
+    if(saddleCard){x-=49;y-=44;}
     ctx.save();ctx.translate(x,y-45-age*30);ctx.rotate(-.16);
     const scale=1+Math.sin(Math.min(1,age/.16)*Math.PI)*.18;
     ctx.scale(scale,scale);ctx.globalAlpha=Math.min(1,(.6-age)/.15);
@@ -1145,7 +1170,7 @@
     }
     ctx.restore();
   }
-  function drawDetails(){
+  function drawDetails(forCard){
     if(state.scene==='N01'&&state.facts.metroRoute==='spare'&&visual.bird?.reach>.15){
       const strain=visual.bird.reach;
       ctx.save();ctx.globalAlpha=Math.min(1,2*strain);ctx.lineCap='round';
@@ -1156,7 +1181,7 @@
       ctx.lineWidth=10;ctx.strokeStyle='#fff6de';ctx.stroke();
       ctx.lineWidth=5;ctx.strokeStyle='#90462b';ctx.stroke();ctx.restore();
     }
-    if(puff)drawPuff(puff.x,puff.y,(freezeTime??elapsed)-puff.at);
+    if(puff)drawPuff(puff.x,puff.y,(freezeTime??elapsed)-puff.at,forCard&&state.scene==='N01');
     if(state.scene==='E12'&&!visual.commute){
       if(visual.parkFlash>0){
         const car=visual.hutong?current.anchors.hutong.car:state.facts.roost==='eave'?current.anchors.carEave:current.anchors.carTree;
@@ -1200,7 +1225,7 @@
     // Retain a candidate per scene until the chess choice resolves the combinations.
     if(key==='peek')moments.delete('recoil');
     if(state.scene==='E01'||key==='roost'){
-      const shot=M.portrait(state.facts).shot;
+      const shot=M.portrait(state.facts,state.seed).shot;
       for(const prior of moments.keys())if(prior!==shot)moments.delete(prior);
       if(shot!==key)return;
     }
@@ -1210,8 +1235,9 @@
   async function resultMoment(result){
     const key=result.highlightKey;if(moments.has(key))return moments.get(key);
     // Debug results reconstruct only scenes justified by the supplied facts.
-    const id={'hutong-mail':'E12',peek:'N02',hat:'N02',recoil:'N02',ring:'N02',car:'E01',guide:'E01',nap:'E01',owl:'E04',sun:'E04',metro:'N01',basket:'N01',roost:'E12'}[key];
+    const id={'hutong-mail':'E12',tug:'N03',peek:'N02',hat:'N02',recoil:'N02',ring:'N02',car:'E01',guide:'E01',nap:'E01',owl:'E04',sun:'E04',metro:'N01',basket:'N01',roost:'E12'}[key];
     const api=await loadScene(EVENTS.find(e=>e.id===id));
+    if(key==='tug')api.streetFrame({view:'strain',route:result.facts.tabAction,u:1},1080,.25);
     if(id==='N02')api.render({view:key==='peek'?'peek':key==='hat'?'shield':'recoil',ui:false,time:0,hatMark:!!result.facts.coupleDrop});
     if(key==='ring'){
       const art=await loadScene(EVENTS[0]);
@@ -1222,9 +1248,9 @@
     if(key==='basket')api.render({view:'push',ui:false,time:0,bird:passenger(),passenger:true,mark:false});
     if(key==='metro'){
       api.render({view:'hit',ui:false,time:0,mark:!!result.facts.metroDrop,bird:api.anchors.dropCrow});
-      if(result.facts.metroDrop)drawPuff(...api.anchors.saddle,.25);
+      if(result.facts.metroDrop)drawPuff(...api.anchors.saddle,.25,true);
     }
-    if(key==='owl')api.render({view:'reveal',ui:false,time:0});
+    if(key==='owl')api.render({view:result.facts.owlOutcome==='hold'?'hold':'reveal',ui:false,time:0});
     if(key==='sun')api.render({view:'sun',ui:false,time:0,player:{...api.anchors.sun,action:'sit'}});
     if(key==='hutong-mail'){
       api.nightBackground(0,{shot:'door'});
@@ -1310,7 +1336,7 @@
     window.scrollTo(0,0);
     track('result',{title:lastResult.titleKey});
   }
-  function restart(){token++;timeline=null;queuedGa=false;gaMotion=null;DemoV2Sound.silence();state=M.fresh(state.seed);lastResult=null;moments.clear();offerShare(null);$('game').hidden=false;$('result').hidden=true;$('debug-panel').hidden=true;$('replay-hint').textContent='';$('result-seal-preview').replaceChildren();$('result-image').removeAttribute('src');$('download').removeAttribute('href');enter('N03',{prologue:true});}
+  function restart(){token++;timeline=null;queuedGa=false;gaMotion=null;DemoV2Sound.silence();state=newDay();lastResult=null;moments.clear();offerShare(null);$('game').hidden=false;$('result').hidden=true;$('debug-panel').hidden=true;$('replay-hint').textContent='';$('result-seal-preview').replaceChildren();$('result-image').removeAttribute('src');$('download').removeAttribute('href');enter('N03',{prologue:true});}
   function tick(now){
     if(!last)last=now;const dt=Math.min((now-last)/1000,.1);last=now;
     if(!testMode&&!document.hidden)elapsed+=dt;
@@ -1327,16 +1353,20 @@
   window.DemoV2Game={get ready(){return current!==null&&phase!=='loading';},get state(){return state;},get phase(){return phase;},get visual(){return visual;},get result(){return lastResult;},get current(){return current;},choose,restart,enter,render,get camera(){return camera;},get preloaded(){return [...scenes.keys()];},advance(ms){if(!testMode)throw Error('Manual clock requires #test');elapsed+=ms/1000;update();},get clock(){return elapsed;},get choices(){return choices.map(x=>x.id);}};
   // Only the explicit poster gallery uses these example facts.
   function previewState(index){
-    const sample=M.fresh(),f=sample.facts;
+    const sample=M.fresh(state.seed),f=sample.facts;
     const examples=[
       {coupleDrop:true,metroDrop:true},
-      {tabReclaimed:true,tabLocation:'bark',hasCar:true,carLocation:'tree'},
+      {tabAction:'pull',tabOwner:'hero',tabReclaimed:true,tabLocation:'bark',hasCar:true,carLocation:'tree'},
       {rodeInBasket:true,owlOutcome:'sun'},
       {chessAdvised:true,owlOutcome:'far'},
       {chessNapped:true,owlOutcome:'sun'},
       {roost:'eave',yanjiao:true},
       {roost:'window',hutongMailDelivered:true,hutongMailReturned:true},
-      {couplePeek:true,coupleInterrupted:true,owlJoined:true,owlStareSurvived:true,owlOutcome:'retreat',hasCar:true,carLocation:'tree'}
+      {couplePeek:true,coupleInterrupted:true,owlJoined:true,owlStareSurvived:true,owlOutcome:'retreat',hasCar:true,carLocation:'tree'},
+      {coupleInterrupted:true,owlJoined:true,owlStareSurvived:true,owlOutcome:'hold',chessNapped:true},
+      {coupleInterrupted:true,owlOutcome:'far',hasCar:true,carLocation:'tree'},
+      {coupleDrop:true,owlOutcome:'far',hasCar:true,carLocation:'tree'},
+      {coupleRoute:'watch',owlOutcome:'far',metroDrop:true,hasCar:true,carLocation:'tree'}
     ];
     f.roost='flock';
     if(!params.has('facts'))Object.assign(f,examples[index]);
@@ -1352,12 +1382,13 @@
     DemoV2Sound.load().catch(()=>{});
     if(params.has('allresults')||params.has('result')){
       await DemoV2Result.ready;
+      const total=Object.keys(M.TITLES).length;
       if(params.has('result')){
-        const index=Math.max(0,Math.min(7,(parseInt(params.get('result').replace('R',''),10)||1)-1));
+        const index=Math.max(0,Math.min(total-1,(parseInt(params.get('result').replace('R',''),10)||1)-1));
         state=previewState(index);await showResult();return;
       }
-      $('game').hidden=true;phase='result';document.body.classList.add('debug-view');$('debug-panel').hidden=false;const info=document.createElement('p');info.textContent='八类鸟格 · 调试数据预览，不属于真实游玩记录';$('debug-panel').append(info);
-      for(let i=0;i<Object.keys(M.TYPES).length;i++){
+      $('game').hidden=true;phase='result';document.body.classList.add('debug-view');$('debug-panel').hidden=false;const info=document.createElement('p');info.textContent=total+' 个称号 · 调试数据预览，不属于真实游玩记录';$('debug-panel').append(info);
+      for(let i=0;i<total;i++){
         const img=new Image(),result=M.buildResult(previewState(i));
         img.src=DemoV2Result.render(result,await resultMoment(result));
         img.alt=result.title;$('debug-panel').append(img);

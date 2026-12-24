@@ -28,7 +28,7 @@
     metro:[34,232,1030],owl:[8,284,998],car:[367,558,708],
     roost:[82,243,920],eave:[30,242,1020],window:[72,661,596],
     'hutong-mail':[165,550,692],ring:[155,219,910],basket:[428,612,652],
-    sun:[676,381,404],guide:[39,321,1041],nap:[81,183,531]
+    sun:[676,381,404],guide:[39,321,1041],nap:[81,183,531],tug:[0,475,1080]
   };
   function capture(source,key,facts){
     const shot=key==='roost'&&['window','eave'].includes(facts.roost)?facts.roost:key;
@@ -53,12 +53,12 @@
     g.restore();
   }
 
-  // Day and night share the same brush lettering, with a red pen accent on the daytime pun.
-  const emphasis={peek:'你',recoil:'你',hat:'你',metro:'常',owl:'你',car:'盗',ring:'盗',basket:'贵',guide:'爷',sun:'云',nap:'云'};
   function brushTitle(g,title,shot,night){
-    const size=Math.min(193,Math.floor(915/title.length));
+    // Leave the doorway lamp visible to the right of the mail title.
+    const mail=shot==='hutong-mail';
+    const size=Math.min(mail?158:193,Math.floor(915/title.length));
     g.save();
-    g.translate(538,night?197:shot==='owl'?161:182);g.rotate(-.04);
+    g.translate(mail?479:538,night?197:shot==='owl'?161:182);g.rotate(-.04);
     g.textAlign='center';g.lineJoin='round';
     for(let i=0;i<title.length;i++){
       const big=i===0||i===title.length-1;
@@ -73,12 +73,6 @@
       }
       g.fillStyle=g.strokeStyle=night?'#ffedbd':ink;
       g.lineWidth=1.8;g.strokeText(c,0,y);g.fillText(c,0,y);
-      if(c===emphasis[shot]){
-        g.translate(0,y+metrics.actualBoundingBoxDescent+20);
-        g.scale(size/190,size/190);
-        g.fillStyle='#bd412c';
-        g.fill(new Path2D('M-89 10 Q-53 1 43 -5 Q95 -7 93 -3 Q57 0 21 5 T-83 17 Q-96 16 -89 10'));
-      }
       g.restore();
     }
     g.restore();
@@ -132,7 +126,8 @@
     g.translate(inset,inset);g.scale(artWidth/width,artWidth/width);
     const wash=g.createLinearGradient(0,0,0,500);
     wash.addColorStop(0,night?'#111728ba':'#fff2dcac');
-    if(!night&&['recoil','hat','owl','metro','basket','sun','ring','nap'].includes(shot))wash.addColorStop(.37,'#fff4e0af');
+    if(shot==='tug')wash.addColorStop(.42,'#fff4e0e6');
+    else if(!night&&['recoil','hat','owl','metro','basket','sun','ring','nap'].includes(shot))wash.addColorStop(.37,'#fff4e0af');
     wash.addColorStop(1,night?'#11172800':'#fff2dc00');
     g.fillStyle=wash;g.fillRect(0,0,width,500);
     brushTitle(g,title,shot,night);

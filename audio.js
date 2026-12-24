@@ -2,12 +2,13 @@
 (function(){
   'use strict';
   let ctx=null,master=null,noise=null,unlocked=false,muted=false,seed=731,epoch=0;
-  let score=null,cue=null,held=false;
+  let cue=null,held=false,track=null,offset=0;
   const raw=new Map(),buffers=new Map(),active=new Set();
-  const files={'crow-a':'assets/audio/crow-a.mp3','crow-b':'assets/audio/crow-b.mp3',drop:'assets/audio/puff.mp3',stamp:'assets/audio/stamp.mp3'};
+  const files={calls:'assets/audio/calls.mp3',drop:'assets/audio/puff.mp3',stamp:'assets/audio/stamp.mp3',score:'assets/audio/score.mp3'};
+  const version=document.currentScript.src ? new URL(document.currentScript.src).search : '';
   // One missing recording must not block the others. A later cue can retry it.
   function fetchSample(name){
-    if(!raw.has(name))raw.set(name,fetch(files[name]).then(response=>{
+    if(!raw.has(name))raw.set(name,fetch(files[name]+version).then(response=>{
       if(!response.ok)throw Error('Local audio failed: '+files[name]);
       return response.arrayBuffer();
     }).catch(error=>{raw.delete(name);throw error;}));
@@ -35,153 +36,74 @@
     }catch{ctx=null;}
     syncMusic();
   }
-  // The waking phrase returns more slowly at night.
-  // Each bar has a bass note, a two-note voicing and eight melody slots.
-  // D major, scale degrees 1–9. A dot lets the preceding note ring.
-  const melody=[0,62,64,66,67,69,71,73,74,76];
-  const day=[
-    [38,54,59,'3.52..1.'], [43,55,59,'..23.5..'],
-    [42,54,57,'62.3..2.'], [40,55,59,'1...2...'],
-    [38,54,59,'3.52..1.'], [47,54,57,'..35.6..'],
-    [43,55,59,'5.3..21.'], [45,55,61,'2.......'],
-    [47,54,57,'.568..6.'], [42,57,61,'5...3...'],
-    [43,55,59,'..36.53.'], [38,54,57,'2.1.....'],
-    [40,55,59,'.235..6.'], [42,54,57,'5.3..2..'],
-    [43,55,59,'1..2.35.'], [45,55,61,'2.....12'],
-    [38,54,59,'3.52..1.'], [43,55,59,'...3.56.'],
-    [42,54,57,'5..3..2.'], [47,54,57,'1.......'],
-    [40,55,59,'..23.56.'], [45,55,61,'5..2..3.'],
-    [38,54,59,'2.1.....'], [45,55,59,'......25']
-  ];
-  const night=[
-    [43,54,59,'...5..6.'], [45,55,59,'8...9...'],
-    [47,54,57,'6..5..3.'], [42,54,57,'........'],
-    [43,55,59,'3...5...'], [38,54,57,'2...1...'],
-    [40,55,59,'...2..3.'], [45,55,61,'2.......'],
-    [47,54,57,'..35..6.'], [42,57,61,'5...2...'],
-    [43,55,59,'1.....2.'], [38,54,57,'3.......'],
-    [40,55,59,'...5..3.'], [45,55,61,'2.....1.'],
-    [38,54,59,'1.......'], [38,54,57,'........']
-  ];
-  function createScore(){
-    // Bake each instrument once. Short-lived upper partials soften the attack
-    // into a round fundamental. The double string beats gently as it decays.
-    function voice(root,attack,decay,partials){
-      const rate=22050,buffer=ctx.createBuffer(1,Math.ceil(rate*decay*7),rate);
-      const data=buffer.getChannelData(0),pitch=440*2**((root-69)/12);
-      const sin=Math.sin;
-      for(const [ratio,level,fall] of partials){
-        const step=2*Math.PI*pitch*ratio/rate,loss=Math.exp(-fall/(decay*rate));
-        for(let i=0,a=level,bend=3.4;i<data.length&&a>.0001;i++,a*=loss,bend*=.997) data[i]+=sin(step*(i-bend))*a;
-      }
-      for(let i=0;i<rate*attack;i++)data[i]*=i/(rate*attack);
-      // Fold a few quiet early reflections into the samples, off the playback path.
-      for(const [ms,level] of [[23,.24],[41,-.21],[67,.19],[89,-.17],[113,.15],[167,.13],[251,-.12],[311,.08]]){
-        const lag=Math.round(ms*rate/1000);
-        for(let i=lag;i<data.length;i++)data[i]+=level*data[i-lag];
-      }
-      return {root,buffer};
-    }
-    const pluck=voice(62,.0025,.38,[[1,.56,1],[1.006,.25,1.45],[2,.54,2.1],[3.003,.31,3.1],[4,.10,4],[5.01,.15,6],[6.02,.11,9],[8.07,.10,15],[12.08,.095,25]]);
-    const bass=voice(43,.012,.25,[[1,.69,1],[2,.46,1.6],[3.002,.22,2.3],[4.01,.10,5]]);
-    const keys=voice(62,.017,.96,[[1,.6,1],[1.003,.25,1.3],[2.002,.33,2],[3.01,.12,4],[4.02,.1,5],[6.03,.08,15]]);
-    const air=voice(57,.37,.96,[[1,.6,.8],[.996,.42,.85],[2.006,.18,1],[3.01,.06,1.4]]);
-    const voices=new Set();
-    let bus=null,timer=null,theme=null,position=0,next=0;
-    function note(instrument,pitch,volume,at){
-      const source=ctx.createBufferSource(),gain=ctx.createGain();
-      source.buffer=instrument.buffer;
-      source.playbackRate.value=2**((pitch-instrument.root)/12);
-      gain.gain.value=volume;
-      voices.add(source);source.onended=()=>voices.delete(source);
-      source.connect(gain);gain.connect(bus);source.start(at);
-    }
-    function slot(index,t){
-      const beat=index%8,evening=theme==='night';
-      if(index<8&&!evening){
-        if(beat===0)note(keys,50,.042,t);
-        if(beat===0||beat===2||beat===4)note(keys,[69,64,62][beat/2],.063,t);
-        return;
-      }
-      const bar=Math.floor(index/8)-(evening?0:1);
-      const [root,lo,hi,line]=evening?night[bar%night.length]:day[bar%day.length];
-      const pitch=melody[line[beat]];
-      if(beat===0)note(bass,root,evening?.048:.069,t);
-      if(evening){
-        if(beat===2||beat===5)note(keys,beat===2?lo:hi,.035,t);
-        if(beat===0){
-          note(air,hi,.032,t+.037);
-          note(air,lo,.022,t+.060);
-        }
-        if(beat===4&&bar%2===1)note(pluck,root+12,.027,t);
-      }else{
-        const measure=bar%day.length+1;
-        if(beat===4&&measure%4!==0)note(bass,root+7,.044,t+.017);
-        if(beat===0&&measure%2===1)note(air,hi,.018,t);
-        if(beat===5&&measure%4===1)note(pluck,hi,.016,t+.025);
-        if(beat===7&&[2,8,14,18].includes(measure))note(pluck,measure===8?64:69,.027,t+.17);
-        if(beat===2||(beat===6&&measure%3!==0)){
-          note(pluck,lo,.027,t+.008);
-          note(pluck,hi,.022,t+.033);
-        }
-      }
-      const lead=evening||Math.floor(bar/8)%3===1?keys:pluck;
-      if(pitch)note(lead,pitch,(beat%2?.055:.077)*(evening?.75:1),t+.012);
-    }
-    function schedule(){
-      // Schedule on the audio clock. Never replay a backlog after a slow frame.
-      const now=ctx.currentTime;
-      if(next<now)next=now+.015;
-      while(next<now+.24){
-        slot(position,next);
-        next+=theme==='night'?30/72:60/96*(position%2?.45:.55);
-        position++;
-      }
-    }
-    function sync(name,paused){
-      if(bus&&(paused||theme!==name)){
-        clearInterval(timer);
-        const now=ctx.currentTime,fade=(paused||!name) ? .005 : .095;
-        bus.gain.cancelScheduledValues(now);
-        bus.gain.setTargetAtTime(0,now,fade);
-        for(const source of voices)source.stop(now+fade*6);
-        voices.clear();
-        bus=null;
-      }
-      if(theme!==name){theme=name;position=0;}
-      if(!theme||paused||bus)return;
-      bus=ctx.createGain();bus.connect(master);
-      const start=ctx.currentTime;
-      bus.gain.value=0;bus.gain.setTargetAtTime(1,start,.075);
-      if(theme==='sleep'){
-        // Resolve to the opening notes once, and let the last one die away.
-        if(!position){
-          note(keys,50,.032,start+.18);
-          [69,64,62].forEach((pitch,i)=>note(keys,pitch,.05,start+.2+i*.56));
-          // The shortest return to the window has 2.15 seconds before the card.
-          bus.gain.setTargetAtTime(0,start+1.72,.24);
-          position=1;
-        }
-        return;
-      }
-      next=start+(position===0?.22:.025);
-      schedule();timer=setInterval(schedule,90);
-    }
-    function duck(duration){
-      if(!bus||theme==='sleep')return;
-      const t=ctx.currentTime,g=bus.gain;
-      g.cancelScheduledValues(t);
-      g.setTargetAtTime(.32,t,.018);
-      g.setTargetAtTime(1,t+duration,.13);
-    }
-    return {sync,duck};
+  // Seconds in score.mp3. The opening borrows three strums from the daytime phrase.
+  const cues={
+    wake: {start:2.80, length:1.70, level:.91},
+    day:  {start:0,    length:18.46,level:.41, loop:true},
+    night:{start:18.54,length:8,    level:.65, loop:true},
+    mail: {start:26.62,length:12,   level:.52, loop:true},
+    sleep:{start:38.70,length:2.22, level:.46}
+  };
+  function stopTrack(fade,resume=false){
+    if(!track)return;
+    const {source,gain,started}=track;
+    track=null;
+    if(!source)return;
+    const now=ctx.currentTime;
+    if(resume)offset=(offset+now-started)%cues[cue].length;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(0,now,fade);
+    source.stop(now+fade*6);
   }
   function syncMusic(){
-    const paused=muted||held||document.hidden;
-    if(!score&&cue&&!paused&&ctx)score=createScore();
-    score?.sync(cue,paused);
+    if(!ctx||!cue)return;
+    if(muted||held||document.hidden){
+      stopTrack(.005,true);
+      if(!cues[cue].loop)cue=null;
+      return;
+    }
+    if(track)return;
+    const part=cues[cue],pending={},requested=ctx.currentTime;
+    track=pending;
+    decoded('score').then(buffer=>{
+      // The player may have muted, changed scenes or restarted during decoding.
+      if(track!==pending)return;
+      const now=ctx.currentTime;
+      if(!part.loop&&now-requested>.25){track=null;cue=null;return;}
+      const source=ctx.createBufferSource(),bus=ctx.createGain();
+      source.buffer=buffer;
+      source.connect(bus);bus.connect(master);
+      bus.gain.value=0;
+      bus.gain.setTargetAtTime(part.level,now,offset ? .045 : .012);
+      track={source,gain:bus.gain,started:now};
+      if(part.loop){
+        source.loop=true;
+        source.loopStart=part.start;
+        source.loopEnd=part.start+part.length;
+        source.start(now,part.start+offset);
+      }else{
+        source.onended=()=>{if(track?.source===source){track=null;cue=null;}};
+        source.start(now,part.start,part.length);
+      }
+    }).catch(()=>{if(track===pending)track=null;});
   }
-  function music(name){cue=name;held=false;syncMusic();}
+  function music(name,fade=name ? .09 : .02){
+    held=false;
+    if(name!==cue){
+      stopTrack(fade);
+      offset=0;
+      cue=name;
+    }
+    syncMusic();
+  }
+  function duck(name){
+    if(!track?.gain||!cues[cue].loop)return;
+    const t=ctx.currentTime,g=track.gain,level=cues[cue].level;
+    const call=name==='ga',stamp=name==='stamp';
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(level*(call ? .20 : stamp ? .42 : .80),t,.018);
+    g.setTargetAtTime(level,t+(call ? .70 : stamp ? .38 : .18),.12);
+  }
   function hold(value){held=value;if(held)silence();syncMusic();}
   function watch(source){active.add(source);source.onended=()=>active.delete(source);}
   function silence(){epoch++;for(const source of active){try{source.stop();}catch{}}active.clear();}
@@ -191,8 +113,8 @@
   function burst(duration,volume,type,freq,q=1,t=ctx.currentTime,end){const source=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();source.buffer=noise;f.type=type;f.frequency.setValueAtTime(freq,t);if(end)f.frequency.exponentialRampToValueAtTime(end,t+duration);f.Q.value=q;env(g,t,.004,volume,duration);source.connect(f);f.connect(g);g.connect(master);watch(source);source.start(t);source.stop(t+duration+.05);}
   function play(name,variant=0){
     if(!unlocked||muted||held||document.hidden||!ctx||ctx.state==='closed')return;
-    score?.duck(name==='apparition'?3.1+variant:name==='ga'?.6:name==='stamp'?.38:.19);
-    const sample=name==='ga'?(variant%2?'crow-b':'crow-a'):name;
+    duck(name);
+    const sample=name==='ga'?'calls':name;
     if(files[sample]){
       const generation=epoch,requested=performance.now();
       decoded(sample).then(buffer=>{
@@ -201,8 +123,11 @@
         const source=ctx.createBufferSource(),gain=ctx.createGain();
         source.buffer=buffer;
         if(name==='ga')source.playbackRate.value=[1,.94,1.09][variant%3];
-        gain.gain.value={'crow-a':.29,'crow-b':.75,stamp:.68,drop:.65}[sample];
-        source.connect(gain);gain.connect(master);watch(source);source.start();
+        gain.gain.value={calls:variant%2 ? .75 : .29,stamp:.68,drop:.65}[sample];
+        source.connect(gain);gain.connect(master);watch(source);
+        // Two original calls share one file, separated by a short silent gap.
+        if(name==='ga')source.start(0,variant%2 ? .75 : 0,.72);
+        else source.start();
       }).catch(()=>{});
       return;
     }

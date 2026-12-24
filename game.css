@@ -158,8 +158,6 @@ header{top:max(8px,env(safe-area-inset-top));left:6%;z-index:4}
 .paper-wash{height:36%}
 .decisions{bottom:var(--controls-bottom);z-index:3;pointer-events:none}
 .decisions button{pointer-events:auto}
-#caw{display:block;margin:7px auto 0;min-width:92px;border:1px solid #b2b49e88;border-radius:22px;background:#faf5e9ed;color:#3e4d42}
-#caw:disabled{visibility:hidden}
 #speech{z-index:3;transform:translate(-50%,-100%);width:max-content;max-width:calc(100% - 24px);line-height:1.4;text-align:center}
 #speech:after{content:'';position:absolute;bottom:-7px;left:var(--tail-left,50%);width:12px;height:12px;background:#fff8e9;transform:translateX(-50%) rotate(45deg);border-bottom:1px solid #b7ae93;border-right:1px solid #b7ae93}
 
@@ -202,10 +200,24 @@ header{top:max(8px,env(safe-area-inset-top));left:6%;z-index:4}
 .paper-wash{height:30%}
 .story h1,#stamp{text-wrap:balance}
 .story h1{font-weight:600;line-height:1.28}
-#caw{font:600 15px var(--serif);color:#803e2d;letter-spacing:.05em;min-width:112px;border-color:#99543899;box-shadow:0 2px 0 #5a453642}
-#caw:before,#caw:after{content:'';display:inline-block;width:7px;height:6px;margin:1px 8px;border-block:1.5px solid currentColor;transform:skewY(22deg)}
-#caw:after{transform:skewY(-22deg)}
-#caw:active{transform:translateY(2px);box-shadow:none}
+#caw{
+  position:absolute;z-index:3;right:6%;top:50%;margin-top:-26px;
+  display:grid;place-items:center;width:52px;height:52px;padding:0;
+  border:2px solid #fff1ce;border-radius:50%;background:#ac4934;color:#fff3d9;
+  font:700 26px/1 var(--serif);box-shadow:0 3px 0 #72291b88,0 4px 9px #27203122;
+}
+#caw span{transform:rotate(-8deg)}
+#caw svg{position:absolute;left:-19px;top:14px;color:#853525;pointer-events:none}
+#caw[data-scene="N02"]{top:47%}
+#caw[data-scene="E04"]{top:46%}
+#caw[data-scene="E04"].lower{top:70%}
+#caw[data-scene="N01"].lower{top:88%}
+/* Leave room above the chess player's speech on short screens. */
+#caw[data-scene="E01"]{top:min(29%,calc(40% - 94px))}
+#caw[data-scene="E12"]{top:77%}
+.night #caw svg{color:#ffddbc}
+#caw:disabled{visibility:hidden}
+#caw:active,#caw.queued{transform:translateY(2px) scale(.94);box-shadow:none}
 #speech.call{background:#fff3d9;border:2px solid #93432a;color:#8b3924;border-radius:50%;padding:6px 10px 7px 15px;font-weight:700;line-height:1.15}
 #speech.call:after{border-color:#93432a;background:#fff3d9;bottom:-6px;left:51%}
 #speech.call.side:after{left:85%;bottom:0}
@@ -215,6 +227,5 @@ body:not(.opening) .choice:active{color:#fff9ed;background:#52664e}
 #stamp{font-size:clamp(24px,7cqw,36px);padding:12px}
 @media(max-height:760px){
   .story{top:max(55px,calc(env(safe-area-inset-top) + 50px))}
-  #caw{margin-top:5px}
 }
 .story h1.long{font-size:clamp(21px,6cqw,31px)}
